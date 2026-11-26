@@ -31,13 +31,11 @@ export const PERSONAGGI = [
   { tipo: 'disegno', file: 'personaggi/tintan.png', nome: 'Tintan', colore: '#5a5f6e',
     frasi: ['Sono Tintan!', 'Corro più veloce del vento!', 'Mi ha disegnato un bambino della classe!'] },
 
-  // Quando i tirocinanti consegnano i loro file, cambiare 'in-arrivo' in 'laboratorio' e aggiungere file:
-  //   { tipo: 'laboratorio', file: '../robot-vr/lab/<nome-eroe>.html', nome: '<Nome>', colore: '#......' },
-  //   { tipo: 'laboratorio', file: '../robot-vr/lab/glitch.html', nome: 'Glitch', colore: '#......' },
-  { tipo: 'in-arrivo', nome: 'L’eroe', colore: '#f5b800',
-    frasi: ['Sto arrivando! Mi stanno costruendo proprio adesso.'] },
-  { tipo: 'in-arrivo', nome: 'Il Glitch', colore: '#e0457b',
-    frasi: ['Ih ih! Presto arrivo a fare dispetti!'] },
+  // Tintan, il cattivo inventato dal bambino: per ora è una cassa misteriosa.
+  // Quando arriva robot-vr/lab/tintan.html (compito 2 dei tirocinanti) sostituire la riga con:
+  //   { tipo: 'laboratorio', file: '../robot-vr/lab/tintan.html', nome: 'Tintan', colore: '#5a5f6e' },
+  { tipo: 'in-arrivo', nome: 'Tintan 3D', colore: '#5a5f6e',
+    frasi: ['Ih ih! Presto arrivo anche in 3D a fare dispetti!'] },
 
   // Il personaggio del bambino: l'ultimo disegno salvato su questo dispositivo con disegna.html.
   // Per averlo su tutti i dispositivi (anche nel visore) salvatelo come PNG in personaggi/

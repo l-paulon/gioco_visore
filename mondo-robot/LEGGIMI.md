@@ -26,10 +26,10 @@ mondo-robot/
 
 ## Aggiungere un personaggio (una riga in `js/personaggi.js`)
 
-- **Robot dei tirocinanti** (eroe, Glitch): sono pagine del laboratorio. Mettete il file in `robot-vr/lab/`
+- **Robot dei tirocinanti** (Fred migliorato, Tintan): sono pagine del laboratorio. Mettete il file in `robot-vr/lab/`
   e nell'elenco cambiate il posto `in-arrivo` in:
-  `{ tipo: 'laboratorio', file: '../robot-vr/lab/glitch.html', nome: 'Glitch', colore: '#e0457b' }`.
-  La pagina funziona anche da sola nel laboratorio (`robot-vr/lab/glitch.html`).
+  `{ tipo: 'laboratorio', file: '../robot-vr/lab/tintan.html', nome: 'Tintan', colore: '#5a5f6e' }`.
+  La pagina funziona anche da sola nel laboratorio (`robot-vr/lab/tintan.html`).
 - **Personaggio disegnato dal bambino**: si apre `disegna.html`, si disegna (o si carica la foto del disegno su
   carta: il bianco del foglio diventa trasparente), si scrivono nome e frase e si preme *Mettilo nel mondo dei
   robot*. Compare sul piedistallo rosa **su quel dispositivo**. Per vederlo ovunque, anche nel visore:
