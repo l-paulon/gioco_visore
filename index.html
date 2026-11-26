@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot, IA e realtà virtuale</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🤖%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1d2433; --sky: #dfeefc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--sky); color: var(--ink); font-family: "Baloo 2", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 28px 16px 40px; }
+  h1 { margin: 0 0 4px; font-size: clamp(34px, 5.5vw, 64px); text-align: center; line-height: 1.05; }
+  p.sotto { margin: 0 0 26px; font-size: 21px; text-align: center; }
+  .nuovo { display: flex; gap: 22px; align-items: center; width: min(980px, 100%); margin-bottom: 26px; padding: 22px 28px;
+    border-radius: 28px; text-decoration: none; color: #fff; background: linear-gradient(120deg, #8b5cf6, #ff5fa8);
+    box-shadow: 0 10px 30px rgba(139, 92, 246, .35); transition: transform .15s; }
+  .nuovo:hover { transform: translateY(-4px) rotate(-.4deg); }
+  .nuovo .ico { font-size: 76px; line-height: 1; }
+  .nuovo h2 { margin: 0; font-size: clamp(28px, 4vw, 42px); }
+  .nuovo span { font-size: 19px; }
+  .badge { display: inline-block; background: #ffe14d; color: var(--ink); font-size: 16px; border-radius: 999px; padding: 2px 12px; margin-left: 8px; vertical-align: middle; }
+  h3 { width: min(980px, 100%); margin: 0 0 12px; font-size: 26px; }
+  .griglia { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; width: min(980px, 100%); }
+  a.card { display: flex; flex-direction: column; gap: 4px; background: #fff; border-radius: 22px; padding: 18px 20px 20px;
+    text-decoration: none; color: inherit; box-shadow: 0 8px 24px rgba(0,0,0,.1); border-top: 10px solid var(--c); transition: transform .15s; }
+  a.card:hover { transform: translateY(-5px) rotate(-.5deg); }
+  .card .ico { font-size: 46px; line-height: 1.1; }
+  .card b { font-size: 25px; color: var(--c); line-height: 1.15; }
+  .card span { font-size: 16.5px; }
+</style>
+</head>
+<body>
+  <h1>🤖 Robot, IA e realtà virtuale</h1>
+  <p class="sotto">Scegli dove andare. Nel visore: apri questa pagina nel browser e tocca con il controller.</p>
+
+  <a class="nuovo" href="mondo-robot/">
+    <div class="ico">🌍</div>
+    <div><h2>Il mondo dei robot <span class="badge">Nuovo!</span></h2>
+      <span>Tutti i robot insieme in una piazza VR: i tre amici, i robot del laboratorio, i nuovi personaggi e quello che disegni tu.</span></div>
+  </a>
+
+  <h3>Quello che abbiamo già fatto</h3>
+  <div class="griglia">
+    <a class="card" href="robot-vr/" style="--c:#8b5cf6">
+      <div class="ico">🥽</div><b>I tre amici robot</b>
+      <span>Il gioco in VR: guida EMO, Loona e AIBI con le carte comando. 18 livelli, palco, coccole e lanci.</span>
+    </a>
+    <a class="card" href="robot-vr/lab/" style="--c:#ff7a3d">
+      <div class="ico">🔧</div><b>Il laboratorio</b>
+      <span>Binot e Galaxine: tocca, lancia, vesti e programma a blocchi i robot.</span>
+    </a>
+    <a class="card" href="vibe-coding/" style="--c:#2fbf71">
+      <div class="ico">🎮</div><b>Crea il tuo gioco con AIBI</b>
+      <span>Vibe coding: descrivi un videogioco a parole e AIBI scrive il codice.</span>
+    </a>
+    <a class="card" href="vibe-coding/?immagini" style="--c:#2fbf71">
+      <div class="ico">🖼️</div><b>Crea il tuo gioco (con le figure)</b>
+      <span>La stessa attività con i pulsanti a immagini, per chi non sa ancora leggere.</span>
+    </a>
+    <a class="card" href="vibe-coding/slide/" style="--c:#4d8dff">
+      <div class="ico">📽️</div><b>Le slide della lezione</b>
+      <span>IA, LLM, vibe coding e Gemini, con attività e quiz.</span>
+    </a>
+    <a class="card" href="mondo-robot/disegna.html" style="--c:#ff5fa8">
+      <div class="ico">✏️</div><b>Disegna un personaggio</b>
+      <span>Disegna o fotografa il tuo personaggio: comparirà nel mondo dei robot.</span>
+    </a>
+  </div>
+</body>
+</html>
