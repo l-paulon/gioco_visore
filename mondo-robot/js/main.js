@@ -9,7 +9,7 @@ import { updateTweens } from '../../robot-vr/js/util/tween.js';
 import { canvasTex, roundRect, FONT } from '../../robot-vr/lab/common.js';
 import { PERSONAGGI } from './personaggi.js';
 import { creaPersonaggio } from './adattatori.js';
-import { inizioStoria, festaFinale, aggiornaStoria } from './storia.js';
+import { preparaStoria, inizioStoria, festaFinale, aggiornaStoria, cliccabili } from './storia.js';
 
 // ---------- scena ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -43,6 +43,7 @@ scena.add(sole);
 // prato e piazza
 const prato = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: 0xbfe3a0, roughness: 1 }));
 prato.rotation.x = -Math.PI / 2; prato.receiveShadow = true; scena.add(prato);
+const emi = scena.children.find((o) => o.isHemisphereLight);
 const piazza = new THREE.Mesh(new THREE.CircleGeometry(4.2, 64), new THREE.MeshStandardMaterial({ color: 0xf3e6cf, roughness: 0.9 }));
 piazza.rotation.x = -Math.PI / 2; piazza.position.y = 0.005; piazza.receiveShadow = true; scena.add(piazza);
 const bordo = new THREE.Mesh(new THREE.RingGeometry(4.2, 4.45, 64), new THREE.MeshStandardMaterial({ color: 0x8b5cf6 }));
@@ -92,6 +93,7 @@ PERSONAGGI.forEach((voce, i) => {
   p.gruppo.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   posto.add(p.gruppo);
   posto.userData.personaggio = p;
+  p.gruppo.userData.personaggio = p; // resta cliccabile anche quando scende dal piedistallo
   posti.push({ posto, p });
   p.pronto.then(() => p.gruppo.traverse((o) => { if (o.isMesh) o.castShadow = true; }));
 });
@@ -100,13 +102,14 @@ PERSONAGGI.forEach((voce, i) => {
 const AZIONI = {
   storia: () => inizioStoria(posti),
   missione: () => { location.href = 'missione.html'; },
-  festa: () => festaFinale(posti, scena),
+  festa: () => festaFinale(posti),
 };
+preparaStoria({ scena, emi, sole, prato, piazza });
 const pulsanti = [];
 [['storia', '▶ La storia', '#8b5cf6'], ['missione', '🚀 Missione', '#ff7a3d'], ['festa', '🎉 Festa finale', '#2fbf71']].forEach(([id, testo, colore], i) => {
   const b = pannello(testo, { w: 700, h: 200, size: 84, colore });
   b.scale.setScalar(0.75);
-  b.position.set((i - 1) * 0.58, 0.85, -1.15);
+  b.position.set((i - 1) * 0.58, 0.8, -0.7);
   b.rotation.x = -0.45;
   b.userData.pulsante = id;
   scena.add(b);
@@ -128,7 +131,7 @@ function trovaPersonaggio(intersezioni) {
   }
   return null;
 }
-const oggetti = () => [...pulsanti, ...posti.map((x) => x.posto)];
+const oggetti = () => [...pulsanti, ...cliccabili, ...posti.map((x) => x.posto), ...posti.map((x) => x.p.gruppo)];
 
 const mouse = new THREE.Vector2();
 renderer.domElement.addEventListener('pointerdown', (e) => { renderer.domElement._giu = [e.clientX, e.clientY]; });
@@ -187,7 +190,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, orologio.getDelta());
   const now = performance.now() / 1000;
   updateTweens(dt);
-  aggiornaStoria(dt);
+  aggiornaStoria(dt, now);
   const pulsa = 0.75 + Math.sin(now * 3) * 0.02;
   pulsanti.forEach((b) => b.scale.setScalar(pulsa));
   for (const { p } of posti) {
