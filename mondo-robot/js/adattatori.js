@@ -118,7 +118,13 @@ class Amico extends Personaggio {
 // Si legge la pagina del laboratorio, si prende il suo codice e si costruisce la classe del robot,
 // senza aprire la pagina e senza modificarla.
 let coda = Promise.resolve();
-async function caricaClasseLaboratorio(file) {
+async function caricaClasseLaboratorio(file, modulo) {
+  if (modulo) {
+    // versione già pronta (serve dove i moduli "blob:" sono bloccati, per esempio negli artifact)
+    const risultato = new Promise((res) => (globalThis.__registraRobot = (Classe, opzioni) => res({ Classe, opzioni })));
+    await import(new URL(modulo, document.baseURI).href);
+    return risultato;
+  }
   const url = new URL(file, document.baseURI).href;
   const html = await (await fetch(url)).text();
   const m = html.match(/<script type="module">([\s\S]*?)<\/script>/);
@@ -141,7 +147,7 @@ class Laboratorio extends Personaggio {
     this.contenitore = new THREE.Group();
     this.gruppo.add(this.contenitore);
     this.scena = scena;
-    const lavoro = coda.then(() => caricaClasseLaboratorio(voce.file));
+    const lavoro = coda.then(() => caricaClasseLaboratorio(voce.file, voce.modulo));
     coda = lavoro.catch(() => {});
     this.pronto = lavoro.then(({ Classe }) => {
       const base = new THREE.Group();
