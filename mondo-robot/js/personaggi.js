@@ -24,6 +24,13 @@ export const PERSONAGGI = [
   { tipo: 'laboratorio', file: '../robot-vr/lab/binot.html', nome: 'Binot', colore: '#ff7a3d' },
   { tipo: 'laboratorio', file: '../robot-vr/lab/galaxine.html', nome: 'Galaxine', colore: '#3d6dff' },
 
+  // Fred, l'astronauta disegnato da un bambino: in 3D (pagina del laboratorio) e nel suo disegno originale
+  { tipo: 'laboratorio', file: '../robot-vr/lab/fred.html', nome: 'Fred', colore: '#3d8bff' },
+  { tipo: 'disegno', file: 'personaggi/fred.png', nome: 'Fred (disegno)', colore: '#3d8bff',
+    frasi: ['HELLO! Sono Fred!', 'Pollice in su!', 'Mi ha disegnato un bambino della classe!'] },
+  { tipo: 'disegno', file: 'personaggi/tintan.png', nome: 'Tintan', colore: '#5a5f6e',
+    frasi: ['Sono Tintan!', 'Corro più veloce del vento!', 'Mi ha disegnato un bambino della classe!'] },
+
   // Quando i tirocinanti consegnano i loro file, cambiare 'in-arrivo' in 'laboratorio' e aggiungere file:
   //   { tipo: 'laboratorio', file: '../robot-vr/lab/<nome-eroe>.html', nome: '<Nome>', colore: '#......' },
   //   { tipo: 'laboratorio', file: '../robot-vr/lab/glitch.html', nome: 'Glitch', colore: '#......' },

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fred</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<script type="module">
+import { THREE, RoundedBoxGeometry, M, mesh, canvasTex, roundRect, Bubble, speak, clamp, lerp, seg, FONT, startLab,
+  playDance, stopMusic } from './common.js';
+
+/* FRED — l'astronauta disegnato da un bambino della classe ("HELLO!" e pollice in su).
+   Casco a boccia con dentro la sua faccia sorridente, tuta bianca e blu, antenna luminosa,
+   stivali a razzo. Fa il salto lunare, vola con gli stivali e fa il pollice in su. */
+class Fred {
+  constructor(base) {
+    this.color = '#3d8bff'; this.pitch = 1.45;
+    this.root = new THREE.Group(); base.add(this.root);
+    this.body = new THREE.Group(); this.root.add(this.body);
+    const tuta = M(0xf2f4f8, { roughness: .55 }), blu = M(0x3d8bff), grigio = M(0x8a94a8, { metalness: .4 });
+    const scuro = M(0x2a3245), pelle = M(0xffd2b0, { roughness: .7 });
+
+    // gambe con stivali (e fiamme dei razzi, accese solo quando vola)
+    this.flames = [];
+    this.legs = [-1, 1].map(s => {
+      const hip = new THREE.Group(); hip.position.set(s * 0.11, 0.52, 0); this.body.add(hip);
+      mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.36, 16), tuta, hip, [0, -0.19, 0]);
+      mesh(new THREE.TorusGeometry(0.072, 0.014, 8, 20), blu, hip, [0, -0.2, 0], [Math.PI / 2, 0, 0]);
+      mesh(new RoundedBoxGeometry(0.16, 0.1, 0.22, 3, 0.04), blu, hip, [0, -0.43, 0.03]);
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 14), new THREE.MeshBasicMaterial({ color: 0xffa531, transparent: true, opacity: 0.9 }));
+      f.rotation.x = Math.PI; f.position.set(0, -0.57, 0.02); f.visible = false; hip.add(f); this.flames.push(f);
+      return hip;
+    });
+    // corpo: tuta, cintura, pannello sul petto con i pulsanti
+    mesh(new RoundedBoxGeometry(0.44, 0.48, 0.3, 4, 0.1), tuta, this.body, [0, 0.76, 0]);
+    mesh(new RoundedBoxGeometry(0.46, 0.07, 0.32, 2, 0.03), blu, this.body, [0, 0.56, 0]);
+    const { g, tex } = canvasTex(256, 192);
+    g.fillStyle = '#2a3245'; roundRect(g, 0, 0, 256, 192, 30); g.fill();
+    [['#ff5d5d', 60], ['#ffe14d', 128], ['#2fbf71', 196]].forEach(([c, x]) => { g.fillStyle = c; g.beginPath(); g.arc(x, 70, 26, 0, 7); g.fill(); });
+    g.fillStyle = '#7fd6ff'; g.font = `800 52px ${FONT}`; g.textAlign = 'center'; g.fillText('FRED', 128, 160);
+    mesh(new THREE.PlaneGeometry(0.2, 0.15), new THREE.MeshStandardMaterial({ map: tex }), this.body, [0, 0.82, 0.151]);
+    mesh(new THREE.TorusGeometry(0.16, 0.03, 10, 28), grigio, this.body, [0, 1.0, 0], [Math.PI / 2, 0, 0]);
+
+    // braccia (il destro fa il pollice in su)
+    this.arms = [-1, 1].map(s => {
+      const sh = new THREE.Group(); sh.position.set(s * 0.27, 0.93, 0); this.body.add(sh);
+      mesh(new THREE.SphereGeometry(0.075, 16, 12), blu, sh);
+      mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.3, 14), tuta, sh, [0, -0.17, 0]);
+      const hand = new THREE.Group(); hand.position.y = -0.35; sh.add(hand);
+      mesh(new THREE.SphereGeometry(0.07, 16, 12), blu, hand);
+      if (s === 1) {
+        this.thumb = mesh(new THREE.CapsuleGeometry(0.025, 0.05, 4, 10), blu, hand, [0, 0, 0.07], [Math.PI / 2, 0, 0]);
+        this.thumb.visible = false;
+      }
+      return { sh, hand, s };
+    });
+
+    // testa: faccia dentro un casco a boccia trasparente, antenna con la luce
+    this.head = new THREE.Group(); this.head.position.y = 1.02; this.body.add(this.head);
+    mesh(new THREE.SphereGeometry(0.15, 24, 18), pelle, this.head, [0, 0.19, 0]);
+    this.eyes = [-1, 1].map(s => mesh(new THREE.SphereGeometry(0.022, 12, 10), scuro, this.head, [s * 0.055, 0.22, 0.135]));
+    mesh(new THREE.TorusGeometry(0.045, 0.01, 8, 16, Math.PI), scuro, this.head, [0, 0.15, 0.14], [0, 0, Math.PI]);
+    [-1, 1].forEach(s => mesh(new THREE.SphereGeometry(0.02, 10, 8), M(0xff9db0), this.head, [s * 0.09, 0.16, 0.12]));
+    const vetro = new THREE.Mesh(new THREE.SphereGeometry(0.25, 32, 24),
+      new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false }));
+    vetro.position.y = 0.2; this.head.add(vetro);
+    mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.12, 8), grigio, this.head, [0.08, 0.48, 0], [0, 0, -0.25]);
+    this.lampMat = new THREE.MeshStandardMaterial({ color: 0x3d8bff, emissive: 0x3d8bff, emissiveIntensity: 0.8 });
+    mesh(new THREE.SphereGeometry(0.03, 12, 10), this.lampMat, this.head, [0.095, 0.55, 0]);
+
+    this.bubble = new Bubble(this.body, 2.0, this.color);
+    this.action = null; this.t = 0; this.music = null;
+  }
+  get actions() {
+    return [['ciao', '👋 Saluta'], ['pollice', '👍 Pollice su'], ['salta', '🌙 Salto lunare'], ['vola', '🚀 Stivali a razzo'], ['danza', '💃 Balla']];
+  }
+  say(txt, s) { this.bubble.say(txt, s); speak(txt, this.pitch); }
+  do(a) {
+    this.action = a; this.t = 0;
+    stopMusic(); this.music = null;
+    if (a === 'ciao') this.say('Hello! Sono Fred, l’astronauta!', 3.5);
+    if (a === 'pollice') this.say('Pollice in su: ottimo lavoro!', 3);
+    if (a === 'salta') this.say('Sulla Luna si salta così!', 3);
+    if (a === 'vola') this.say('Accendo gli stivali a razzo!', 3.5);
+    if (a === 'danza') { this.bubble.say('♪ Ballo spaziale! ♪', 3); this.music = playDance(4, 120); }
+  }
+  isBusy() { return this.action != null; }
+  riposo() {
+    this.arms.forEach(a => a.sh.rotation.set(0, 0, a.s * 0.12));
+    this.legs.forEach(l => l.rotation.set(0, 0, 0));
+    this.body.position.y = 0; this.body.rotation.set(0, 0, 0);
+    this.thumb.visible = false; this.flames.forEach(f => (f.visible = false));
+  }
+  update(dt, now) {
+    this.t += dt; const t = this.t;
+    const [L, R] = this.arms;
+    // a riposo: respira, si guarda intorno, l'antenna lampeggia
+    this.head.rotation.y = Math.sin(now * 0.7) * 0.2;
+    this.lampMat.emissiveIntensity = 0.5 + 0.5 * Math.abs(Math.sin(now * 2.5));
+    const blink = (now % 4) < 0.12 ? 0.15 : 1;
+    this.eyes.forEach(e => (e.scale.y = blink));
+    if (!this.action) {
+      this.riposo();
+      this.body.position.y = Math.sin(now * 2) * 0.006;
+    }
+    switch (this.action) {
+      case 'ciao': {
+        R.sh.rotation.z = lerp(0.12, 2.6, seg(t, 0, 0.4) * (1 - seg(t, 2.6, 3)));
+        R.sh.rotation.x = Math.sin(t * 9) * 0.25 * (1 - seg(t, 2.4, 2.8));
+        if (t > 3.1) this.action = null; break;
+      }
+      case 'pollice': {
+        const k = seg(t, 0, 0.4) * (1 - seg(t, 2.4, 2.8));
+        R.sh.rotation.x = -1.5 * k; R.sh.rotation.z = -0.15;
+        this.thumb.visible = k > 0.5;
+        this.body.rotation.z = Math.sin(t * 4) * 0.03 * k;
+        if (t > 2.9) this.action = null; break;
+      }
+      case 'salta': {
+        const p = clamp((t - 0.3) / 2);
+        this.body.position.y = Math.sin(p * Math.PI) * 0.55 - (t < 0.3 ? 0.04 : 0);
+        this.legs.forEach(l => (l.rotation.x = -0.5 * Math.sin(p * Math.PI)));
+        this.arms.forEach(a => (a.sh.rotation.z = a.s * (0.12 + 1.6 * Math.sin(p * Math.PI))));
+        this.body.rotation.y = p * Math.PI * 2;
+        if (t > 2.5) { this.body.rotation.y = 0; this.action = null; } break;
+      }
+      case 'vola': {
+        const su = seg(t, 0.3, 1.5) * (1 - seg(t, 3.8, 4.8));
+        this.flames.forEach(f => { f.visible = t > 0.2 && t < 4.9; f.scale.y = 0.8 + Math.random() * 0.5; });
+        this.body.position.y = su * 0.45 + Math.sin(t * 3) * 0.03 * su;
+        this.body.rotation.z = Math.sin(t * 1.7) * 0.08 * su;
+        this.arms.forEach(a => (a.sh.rotation.z = a.s * (0.12 + 0.7 * su)));
+        if (t > 5) this.action = null; break;
+      }
+      case 'danza': {
+        const b = t * Math.PI * 2 * (120 / 60) / 2;
+        this.body.rotation.z = Math.sin(b) * 0.12;
+        this.body.position.y = Math.abs(Math.sin(b)) * 0.06;
+        const su = Math.sin(b); // braccia in alto a turno
+        R.sh.rotation.z = 0.3 + Math.max(0, su) * 2.0; L.sh.rotation.z = -(0.3 + Math.max(0, -su) * 2.0);
+        this.legs.forEach((l, i) => (l.rotation.x = Math.sin(b + i * Math.PI) * 0.3));
+        if (t > 8) { stopMusic(); this.action = null; } break;
+      }
+    }
+    this.bubble.update(now);
+  }
+}
+
+startLab(Fred, {
+  name: 'Fred', color: 0x3d8bff,
+  // dove si agganciano i vestiti e quali colori si possono cambiare
+  look: {
+    hat: { parent: 'head', pos: [0, 0.45, 0], scale: 5 },
+    glasses: { parent: 'head', pos: [0, 0.22, 0.25], scale: 4.2 },
+    neck: { parent: 'body', pos: [0, 0.98, 0.16], scale: 4.5 },
+    cape: { parent: 'body', pos: [0, 0.98, -0.16], w: 0.4, h: 0.6 },
+    colors: { body: [0xf2f4f8], accent: [0x3d8bff] },
+  },
+  program: ['ciao', ['avanti', 2], ['gira', 'dx'], 'pollice', ['dici', 'Missione compiuta!'], 'salta', ['casa'], 'danza'],
+});
+</script>
+</body>
+</html>
