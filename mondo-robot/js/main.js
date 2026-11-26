@@ -9,6 +9,7 @@ import { updateTweens } from '../../robot-vr/js/util/tween.js';
 import { canvasTex, roundRect, FONT } from '../../robot-vr/lab/common.js';
 import { PERSONAGGI } from './personaggi.js';
 import { creaPersonaggio } from './adattatori.js';
+import { inizioStoria, festaFinale, aggiornaStoria } from './storia.js';
 
 // ---------- scena ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -95,6 +96,24 @@ PERSONAGGI.forEach((voce, i) => {
   p.pronto.then(() => p.gruppo.traverse((o) => { if (o.isMesh) o.castShadow = true; }));
 });
 
+// ---------- i tre pulsanti della storia (davanti a chi gioca, all'altezza delle mani) ----------
+const AZIONI = {
+  storia: () => inizioStoria(posti),
+  missione: () => { location.href = 'missione.html'; },
+  festa: () => festaFinale(posti, scena),
+};
+const pulsanti = [];
+[['storia', '▶ La storia', '#8b5cf6'], ['missione', '🚀 Missione', '#ff7a3d'], ['festa', '🎉 Festa finale', '#2fbf71']].forEach(([id, testo, colore], i) => {
+  const b = pannello(testo, { w: 700, h: 200, size: 84, colore });
+  b.scale.setScalar(0.75);
+  b.position.set((i - 1) * 0.58, 0.85, -1.15);
+  b.rotation.x = -0.45;
+  b.userData.pulsante = id;
+  scena.add(b);
+  pulsanti.push(b);
+});
+document.querySelectorAll('[data-azione]').forEach((el) => (el.onclick = () => AZIONI[el.dataset.azione]()));
+
 // ---------- tocco: mouse, controller, mani ----------
 const raggio = new THREE.Raycaster();
 raggio.camera = camera; // serve per colpire i fumetti (sprite) anche con i controller
@@ -102,13 +121,14 @@ function trovaPersonaggio(intersezioni) {
   for (const hit of intersezioni) {
     let vis = true; for (let q = hit.object; q; q = q.parent) if (!q.visible) { vis = false; break; }
     if (!vis) continue; // fumetti nascosti e oggetti spenti non contano
+    if (hit.object.userData.pulsante) return { tocca: AZIONI[hit.object.userData.pulsante] };
     let o = hit.object;
     while (o && !o.userData.personaggio) o = o.parent;
     if (o) return o.userData.personaggio;
   }
   return null;
 }
-const oggetti = () => posti.map((x) => x.posto);
+const oggetti = () => [...pulsanti, ...posti.map((x) => x.posto)];
 
 const mouse = new THREE.Vector2();
 renderer.domElement.addEventListener('pointerdown', (e) => { renderer.domElement._giu = [e.clientX, e.clientY]; });
@@ -167,6 +187,9 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, orologio.getDelta());
   const now = performance.now() / 1000;
   updateTweens(dt);
+  aggiornaStoria(dt);
+  const pulsa = 0.75 + Math.sin(now * 3) * 0.02;
+  pulsanti.forEach((b) => b.scale.setScalar(pulsa));
   for (const { p } of posti) {
     try { p.update(dt, now); } catch (e) { console.warn(e); }
   }

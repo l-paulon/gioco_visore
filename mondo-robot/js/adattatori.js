@@ -61,6 +61,10 @@ class Personaggio {
     return this.frasi[this.nFrase++ % this.frasi.length];
   }
   tocca() {}
+  // comandi usati dalla storia (storia.js): un'azione precisa e una frase precisa
+  fai(azione) { this.tocca(); }
+  parla(testo, pitch = 1.3) { if (!this.fumetto) this.creaFumetto(); this.dici(testo, pitch, Math.max(3, testo.length * 0.07)); }
+  festa() { this.fai('balla'); }
   update(dt, now) { if (this.fumetto) this.fumetto.update(now); }
 }
 
@@ -80,10 +84,17 @@ class Amico extends Personaggio {
     this.nMossa = 0;
     this.occupato = false;
   }
-  async tocca() {
+  tocca() { return this.fai(this.mosse[this.nMossa++ % this.mosse.length]); }
+  parla(testo) { this.robot.talk(Math.max(2, testo.length * 0.06)); this.robot.face && this.robot.face.set('happy', 2); super.parla(testo, VOCE[this.voce.robot]); }
+  triste() { this.robot.face && this.robot.face.set('sad', 4); }
+  festa() {
     if (this.occupato) return;
     this.occupato = true;
-    const mossa = this.mosse[this.nMossa++ % this.mosse.length];
+    this.robot.danceFor(6).finally(() => (this.occupato = false));
+  }
+  async fai(mossa) {
+    if (this.occupato) return;
+    this.occupato = true;
     const r = this.robot;
     try {
       if (mossa === 'parla') {
@@ -150,13 +161,14 @@ class Laboratorio extends Personaggio {
       this.dici('Non riesco a caricare ' + voce.nome + ': controlla il nome del file.', 1.2, 6);
     });
   }
+  occupato() { const r = this.robot; return !r || (r.isBusy ? r.isBusy() : r.action != null); }
   tocca() {
-    const r = this.robot;
-    if (!r || !this.azioni.length) return;
-    const occupato = r.isBusy ? r.isBusy() : r.action != null;
-    if (occupato) return;
-    r.do(this.azioni[this.nAzione++ % this.azioni.length]);
+    if (!this.robot || !this.azioni.length || this.occupato()) return;
+    this.robot.do(this.azioni[this.nAzione++ % this.azioni.length]);
   }
+  fai(azione) { if (this.robot && this.azioni.includes(azione)) this.robot.do(azione); }
+  parla(testo) { if (this.robot && this.robot.say) this.robot.say(testo, Math.max(3, testo.length * 0.07)); else super.parla(testo); }
+  festa() { for (const a of ['danza', 'amico', 'balla']) if (this.azioni && this.azioni.includes(a)) return this.robot.do(a); }
   update(dt, now) { if (this.robot) this.robot.update(dt, now); super.update(dt, now); }
 }
 
@@ -214,6 +226,8 @@ class Disegno extends Personaggio {
     this.salto = 1;
     this.dici(this.prossimaFrase(), 1.6);
   }
+  fai() { this.salto = 1; }
+  parla(testo) { this.salto = 1; super.parla(testo, 1.6); }
   update(dt, now) {
     // ondeggia come un burattino di carta e, quando lo tocchi, salta e fa una giravolta
     this.carta.rotation.z = Math.sin(now * 2.2) * 0.05;
@@ -245,6 +259,7 @@ class InArrivo extends Personaggio {
     this.scossa = 0;
   }
   tocca() { this.scossa = 1; this.dici(this.prossimaFrase(), 1.4); }
+  fai() { this.scossa = 1; }
   update(dt, now) {
     this.scossa = Math.max(0, this.scossa - dt * 1.5);
     this.cassa.rotation.y = now * 0.4;

@@ -10,6 +10,19 @@ parla, balla, salta o fa le sue azioni.
   il gioco legge la pagina e costruisce il robot, senza aprirla e senza cambiarla.
 - Fumetti e voce sono quelli del laboratorio (`robot-vr/lab/common.js`).
 
+## La storia: "Fred contro Tintan"
+
+Fred (l'eroe) e Tintan (il cattivo) li ha inventati e disegnati un bambino della classe.
+Nella piazza ci sono tre pulsanti (in VR davanti a te, sul PC anche nella barra in alto):
+
+1. **▶ La storia** – Tintan arriva, fa un dispetto e mette muri dappertutto; EMO e Loona sono tristi; Fred chiede aiuto.
+2. **🚀 Missione** – apre `missione.html`: il gioco "I tre amici robot" con 5 livelli nuovi a tema Tintan
+   (`js/livelli-missione.js`). Il gioco originale NON viene modificato: un'import map sostituisce solo il file dei
+   livelli, e i progressi si salvano a parte. Le soluzioni dei livelli sono state verificate con una simulazione.
+3. **🎉 Festa finale** – Tintan diventa amico, tutti ballano, coriandoli.
+
+Le battute si cambiano in `js/storia.js`. I livelli dei tirocinanti si aggiungono in fondo a `js/livelli-missione.js`.
+
 ## File
 
 ```
@@ -20,7 +33,10 @@ mondo-robot/
   disegna.html        il bambino disegna (o fotografa) il suo personaggio
   js/personaggi.js    ELENCO DEI PERSONAGGI: l'unico file da modificare per aggiungerne
   js/adattatori.js    come ogni tipo di personaggio entra nella piazza
-  js/main.js          scena, piedistalli, tocco con mouse e controller, pulsante VR
+  js/main.js          scena, piedistalli, pulsanti della storia, tocco con mouse e controller, pulsante VR
+  js/storia.js        le scene della storia e la festa finale
+  js/livelli-missione.js  i livelli della missione
+  missione.html       il gioco a carte con i livelli della missione (riusa robot-vr senza modificarlo)
   personaggi/         qui vanno i PNG dei disegni dei bambini
 ```
 

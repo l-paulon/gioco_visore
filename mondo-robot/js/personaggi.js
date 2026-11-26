@@ -10,32 +10,30 @@
 //                  oppure un'immagine PNG (con lo sfondo trasparente) nella cartella personaggi/
 //   'in-arrivo'    un posto prenotato: una cassa misteriosa finché il personaggio non è pronto
 //
-// Campi comuni: nome, colore (per il cartello e il fumetto), frasi (dette a turno quando lo tocchi),
+// Campi comuni: id (serve alla storia: 'fred', 'tintan', 'emo'...), nome, colore (per il cartello e il fumetto), frasi (dette a turno quando lo tocchi),
 //               altezza (facoltativa, in metri, sul piedistallo; di solito 0.8).
 
 export const PERSONAGGI = [
-  { tipo: 'amico', robot: 'emo', nome: 'EMO', colore: '#8b5cf6',
+  { id: 'emo', tipo: 'amico', robot: 'emo', nome: 'EMO', colore: '#8b5cf6',
     frasi: ['Ciao! Sono EMO, adoro la musica!', 'Mi hanno costruito con il codice!', 'Balliamo insieme?'] },
-  { tipo: 'amico', robot: 'loona', nome: 'Loona', colore: '#ff9a3d',
+  { id: 'loona', tipo: 'amico', robot: 'loona', nome: 'Loona', colore: '#ff9a3d',
     frasi: ['Bau! Sono Loona!', 'Mi lanci l’osso?', 'Mi piace correre sulle mie ruote!'] },
-  { tipo: 'amico', robot: 'aibi', nome: 'AIBI', colore: '#2fbf71',
+  { id: 'aibi', tipo: 'amico', robot: 'aibi', nome: 'AIBI', colore: '#2fbf71',
     frasi: ['Ciao, sono AIBI! Sono piccolissimo.', 'Vi aiuto io con le carte!', 'Attenti al Glitch!'] },
 
   { tipo: 'laboratorio', file: '../robot-vr/lab/binot.html', nome: 'Binot', colore: '#ff7a3d' },
   { tipo: 'laboratorio', file: '../robot-vr/lab/galaxine.html', nome: 'Galaxine', colore: '#3d6dff' },
 
   // Fred, l'astronauta disegnato da un bambino: in 3D (pagina del laboratorio) e nel suo disegno originale
-  { tipo: 'laboratorio', file: '../robot-vr/lab/fred.html', nome: 'Fred', colore: '#3d8bff' },
+  { id: 'fred', tipo: 'laboratorio', file: '../robot-vr/lab/fred.html', nome: 'Fred', colore: '#3d8bff' },
   { tipo: 'disegno', file: 'personaggi/fred.png', nome: 'Fred (disegno)', colore: '#3d8bff',
     frasi: ['HELLO! Sono Fred!', 'Pollice in su!', 'Mi ha disegnato un bambino della classe!'] },
-  { tipo: 'disegno', file: 'personaggi/tintan.png', nome: 'Tintan', colore: '#5a5f6e',
+  { tipo: 'disegno', file: 'personaggi/tintan.png', nome: 'Tintan (disegno)', colore: '#5a5f6e',
     frasi: ['Sono Tintan!', 'Corro più veloce del vento!', 'Mi ha disegnato un bambino della classe!'] },
 
-  // Tintan, il cattivo inventato dal bambino: per ora è una cassa misteriosa.
-  // Quando arriva robot-vr/lab/tintan.html (compito 2 dei tirocinanti) sostituire la riga con:
-  //   { tipo: 'laboratorio', file: '../robot-vr/lab/tintan.html', nome: 'Tintan', colore: '#5a5f6e' },
-  { tipo: 'in-arrivo', nome: 'Tintan 3D', colore: '#5a5f6e',
-    frasi: ['Ih ih! Presto arrivo anche in 3D a fare dispetti!'] },
+  // Tintan, il cattivo inventato dal bambino, in 3D. Se i tirocinanti consegnano una versione nuova,
+  // basta sostituire il file robot-vr/lab/tintan.html: questa riga resta uguale.
+  { id: 'tintan', tipo: 'laboratorio', file: '../robot-vr/lab/tintan.html', nome: 'Tintan', colore: '#5a5f6e' },
 
   // Il personaggio del bambino: l'ultimo disegno salvato su questo dispositivo con disegna.html.
   // Per averlo su tutti i dispositivi (anche nel visore) salvatelo come PNG in personaggi/
