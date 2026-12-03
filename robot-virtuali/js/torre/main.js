@@ -337,7 +337,7 @@ function aggiornaBarraPiani() {
 }
 function chiediAiuto() {
   const g = piani[pianoAttuale];
-  if (!g) return radio(pianoAttuale === 0 ? 'Toccate il piano 1 sulla pulsantiera dell’ascensore, alla vostra destra. Per spostarvi nella stanza puntate il pavimento.' : '');
+  if (!g) return radio(pianoAttuale === 0 ? 'Toccate il piano 1 sulla pulsantiera dell’ascensore, alla vostra destra. Per camminare usate la levetta sinistra (sul PC: clic sul pavimento).' : '');
   misura(g.id, 'aiuto', { esito: 'aiuto' });
   radio(g.gioco.aiuto());
 }
@@ -402,8 +402,21 @@ function entraNelPiano() {
   if (g.id === 'tetto') { g.gioco.giaUsato = true; scrivi((s) => { s.finale = true; }); }
 }
 
-// ---------- braccialetto: moduli e indizi (sul PC in alto a destra, nel visore sul polso sinistro) ----------
-const polso = new THREE.Group();
+// ---------- braccialetto: moduli e indizi (sul PC in alto a destra) ----------
+// Nel visore è un PANNELLO FERMO NEL MONDO (non attaccato al polso: tremava e si leggeva male).
+// Si apre e si chiude col tasto laterale (grip) di un controller; compare davanti, un po' in basso.
+const polso = new THREE.Group(); polso.visible = false; scena.add(polso);
+function mostraPolso(on = !polso.visible) {
+  if (on) {
+    const occhi = camera.getWorldPosition(new THREE.Vector3());
+    const q = camera.getWorldQuaternion(new THREE.Quaternion());
+    const avanti = new THREE.Vector3(0, 0, -1).applyQuaternion(q); avanti.y = 0; avanti.normalize();
+    polso.position.copy(occhi).addScaledVector(avanti, 0.75); polso.position.y = occhi.y - 0.3;
+    polso.lookAt(occhi.x, polso.position.y, occhi.z);
+    sfx.clic();
+  }
+  polso.visible = on;
+}
 function aggiornaBraccialetto() {
   const s = leggi();
   const el = dom('moduli');
@@ -418,14 +431,22 @@ function aggiornaBraccialetto() {
   }
   polso.clear();
   const testo = Object.entries(MODULI_PREMIO).map(([id, m]) => (s.moduli.includes(id) ? '● ' : '○ ') + m.nome).join('\n') + `\n📜 Indizi ${s.indizi.length}/${INDIZI.length}`;
-  const p = pannello({ titolo: 'Braccialetto', testo, larghezza: 0.2, colore: '#8b5cf6', dim: 0.7 });
-  p.position.set(0, 0.06, 0.05); p.rotation.x = -0.9; polso.add(p);
-  const torna = pulsante('🛗 Ascensore', () => regia.posiziona(new THREE.Vector3(0, 0, 0), 0), { larghezza: 0.16, colore: COLORI.blu, dim: 1.0 });
-  torna.position.set(0, 0.06 - p.userData.altezza / 2 * 0.62 - 0.035, 0.08); torna.rotation.x = -0.9; polso.add(torna);
+  const p = pannello({ titolo: 'Braccialetto', testo, larghezza: 0.42, colore: '#8b5cf6', dim: 0.9 });
+  p.rotation.x = -0.35; polso.add(p);
+  const y0 = -p.userData.altezza / 2 - 0.07;
+  const azioni = [
+    ['🛗 Ascensore', () => { mostraPolso(false); regia.posiziona(new THREE.Vector3(0, 0, 0), 0); }, COLORI.blu],
+    ['💡 Aiuto', () => { mostraPolso(false); chiediAiuto(); }, '#0f9b8e'],
+    ['✕ Chiudi', () => mostraPolso(false), COLORI.grigio],
+  ];
+  azioni.forEach(([t, fn, col], i) => {
+    const b = pulsante(t, fn, { larghezza: 0.135, colore: col, dim: 1.0 });
+    b.position.set((i - 1) * 0.145, y0, 0.03); b.rotation.x = -0.35; polso.add(b);
+  });
   comandi.registra(polso);
 }
-// il braccialetto va sul controller (o la mano) sinistro
-comandi.controller.forEach((c) => c.addEventListener('connected', (e) => { if (e.data.handedness === 'left') c.add(polso); }));
+// tasto laterale (grip) di un controller: apre/chiude il braccialetto
+comandi.controller.forEach((c) => c.addEventListener('squeezestart', () => { comandi.ultimoInput = performance.now(); mostraPolso(); }));
 
 // ---------- partita ----------
 function ricomincia(tipo) {
@@ -465,9 +486,17 @@ async function entra(tipo) {
   sblocca();
   const sessione = await navigator.xr.requestSession(tipo, { optionalFeatures: ['local-floor', 'hand-tracking'] });
   comandi.modalita = tipo === 'immersive-ar' ? 'ar' : 'vr';
-  renderer.xr.setSession(sessione);
+  // nel visore conta la fluidità più di tutto (sotto i 72 fotogrammi al secondo l'immagine "trema"):
+  // niente ombre, rendering più leggero ai bordi della vista (foveazione)
+  impostaQualita(false);
+  renderer.xr.setFoveation(1);
+  await renderer.xr.setSession(sessione);
   preparaModalita();
-  sessione.addEventListener('end', () => { comandi.modalita = 'pc'; preparaModalita(); });
+  sessione.addEventListener('end', () => { comandi.modalita = 'pc'; impostaQualita(true); preparaModalita(); });
+}
+function impostaQualita(alta) {
+  renderer.shadowMap.enabled = alta;
+  scena.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((mt) => (mt.needsUpdate = true)); });
 }
 function preparaModalita() {
   const ar = comandi.modalita === 'ar';
@@ -544,7 +573,7 @@ mostraMenu();
 // ---------- ciclo ----------
 const orologio = new THREE.Clock();
 // ---------- entrare in ascensore: si accende la pulsantiera e si sceglie il piano ----------
-// Si può tornare in cabina camminando (o col teletrasporto) da qualunque punto della stanza.
+// Si può tornare in cabina camminando (levetta sinistra nel visore) da qualunque punto della stanza.
 comandi.terreni.push(torre.pedana);
 let inCabina = true;
 const occhi = new THREE.Vector3();

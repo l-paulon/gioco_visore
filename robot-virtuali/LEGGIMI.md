@@ -40,7 +40,7 @@ per il visitatore successivo.
 
 **Dove si gioca.**
 - **PC**: si trascina per guardarsi intorno e si clicca sul pavimento per camminare.
-- **Quest in VR**: si punta il pavimento e si preme il grilletto per il teletrasporto; la levetta fa girare.
+- **Quest in VR**: levetta sinistra per camminare, levetta destra per girarsi a scatti, grilletto per toccare.
   Si toccano le cose con il grilletto, oppure con le mani (carezze, maschere).
 - **Realtà mista**: muri e paesaggio spariscono, e robot e oggetti del piano compaiono nella stanza vera.
   Serve uno spazio libero di circa 4 × 4 metri davanti a chi gioca.
@@ -77,7 +77,7 @@ design per la VR sono nel documento "La torre dei robot – basi scientifiche e 
 js/esterni.js              percorsi verso robot-vr (unico punto da cambiare se si sposta la sezione)
 js/config.js               robot del laboratorio, chiave di salvataggio
 js/motore/                 riusabile da qualsiasi gioco futuro
-  comandi.js               mouse, tastiera, controller, mani, teletrasporto
+  comandi.js               mouse, tastiera, controller (levette), mani
   ui3d.js                  pannelli, pulsanti, fumetti 3D
   suoni.js                 versi dei robot, effetti, ritmi, musica (tutto sintetizzato)
   registro.js              misure delle sessioni (tempi di reazione, errori, livello)

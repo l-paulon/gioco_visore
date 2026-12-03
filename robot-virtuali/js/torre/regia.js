@@ -36,7 +36,7 @@ export class Regia {
     this.cartello3d = new THREE.Group(); scena.add(this.cartello3d);
     this.tCartello = 0;
   }
-  async buio(sec = 0.25) { this.velo.visible = true; const da = this.velo.material.opacity; await animate(sec, (p) => (this.velo.material.opacity = da + (1 - da) * p)); }
+  async buio(sec = 0.25) { this.tBuio = 0; this.velo.visible = true; const da = this.velo.material.opacity; await animate(sec, (p) => (this.velo.material.opacity = da + (1 - da) * p)); }
   async luce(sec = 0.35) { await animate(sec, (p) => (this.velo.material.opacity = 1 - p)); this.velo.visible = false; }
   async dissolvenza(fn, sec = 0.25) { await this.buio(sec); await fn(); await this.luce(sec + 0.1); }
 
@@ -95,6 +95,8 @@ export class Regia {
     return new Promise((r) => (this.zoomInfo.fine = r));
   }
   update(dt) {
+    // sicurezza: il nero di una dissolvenza non resta mai più di 2 secondi (mai schermo nero nel visore)
+    if (this.velo.visible) { this.tBuio = (this.tBuio || 0) + dt; if (this.tBuio > 2) { this.velo.material.opacity = 0; this.velo.visible = false; } } else this.tBuio = 0;
     if (this.zoomInfo) {
       const z = this.zoomInfo; z.t += dt;
       // la camera si avvicina piano (effetto zoom) e gira un poco intorno alla cosa
@@ -104,12 +106,21 @@ export class Regia {
       this.camZoom.lookAt(z.centro);
       const occhi = this.camera.getWorldPosition(new THREE.Vector3());
       this.alone.lookAt(occhi); this.alone.material.opacity = 0.5 + Math.sin(z.t * 6) * 0.4;
+      // nel visore l'immagine dello zoom si aggiorna 5 volte al secondo (un disegno in più per fotogramma costerebbe troppo)
+      z.prossimo = (z.prossimo || 0) - dt;
+      const disegna = !this.renderer.xr.isPresenting || z.prossimo <= 0;
+      if (disegna) z.prossimo = 0.2;
       const xr = this.renderer.xr.enabled;
-      this.finestra.visible = false; this.alone.visible = false; // non devono comparire nella propria inquadratura
-      this.renderer.xr.enabled = false;
-      this.renderer.setRenderTarget(this.rtZoom); this.renderer.render(this.scena, this.camZoom); this.renderer.setRenderTarget(null);
-      this.renderer.xr.enabled = xr;
-      this.finestra.visible = true; this.alone.visible = true;
+      if (disegna) {
+        this.finestra.visible = false; this.alone.visible = false; // non devono comparire nella propria inquadratura
+        // IMPORTANTE: nel visore il bersaglio attuale è quello del visore: va rimesso com'era, non "null"
+        // (con null il fotogramma finirebbe sulla pagina e nel visore si vedrebbe nero)
+        const prima = this.renderer.getRenderTarget();
+        this.renderer.xr.enabled = false;
+        this.renderer.setRenderTarget(this.rtZoom); this.renderer.render(this.scena, this.camZoom); this.renderer.setRenderTarget(prima);
+        this.renderer.xr.enabled = xr;
+        this.finestra.visible = true; this.alone.visible = true;
+      }
       if (z.t >= z.sec) {
         this.zoomInfo = null; this.alone.visible = false;
         animate(0.3, (p) => this.finestra.scale.setScalar(Math.max(0.01, 1 - p))).then(() => (this.finestra.visible = false));

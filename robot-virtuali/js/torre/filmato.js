@@ -155,11 +155,11 @@ export class Filmato {
     if (this.risolvi && (performance.now() >= this.fineAttesa || this.saltato)) { const r = this.risolvi; this.risolvi = null; r(); }
     // nel visore: l'immagine della camera del filmato va sullo schermo
     if (this.inVisore) {
-      const xr = this.renderer.xr.enabled;
+      const xr = this.renderer.xr.enabled, prima = this.renderer.getRenderTarget();
       this.renderer.xr.enabled = false;
       this.renderer.setRenderTarget(this.rt);
       this.renderer.render(this.scena, this.cam);
-      this.renderer.setRenderTarget(null);
+      this.renderer.setRenderTarget(prima); // non null: nel visore il bersaglio è quello del visore
       this.renderer.xr.enabled = xr;
       this.schermo.children[1].material.color.setScalar(1 - (this.neroTarget || 0));
     }

@@ -16,11 +16,11 @@ const neon = (c) => new THREE.MeshBasicMaterial({ color: c });
 
 function box(p, w, h, d, m, x = 0, y = 0, z = 0) {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z);
-  b.castShadow = true; b.receiveShadow = true; p.add(b); return b;
+  b.castShadow = w * h > 0.15; b.receiveShadow = true; p.add(b); return b;
 }
 function cil(p, rt, rb, h, m, x = 0, y = 0, z = 0, seg = 20) {
   const c = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); c.position.set(x, y, z);
-  c.castShadow = true; p.add(c); return c;
+  c.castShadow = h > 0.5; p.add(c); return c;
 }
 function perno(p, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; }
 
@@ -168,18 +168,17 @@ const ARREDI = {
     cil(g, 0.02, 0.02, 1.4, metallo(0x8f9ab0), 0, 0.72, 0);
     const para = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.25, 0.3, 20, 1, true), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.6, side: THREE.DoubleSide }));
     para.position.y = 1.5; g.add(para);
-    const luce = new THREE.PointLight(c, 1.2, 3); luce.position.y = 1.4; g.add(luce);
+    // (niente luci vere: ogni luce in più rallenta tutta la scena nel visore; basta il paralume che brilla)
     let accesa = true;
-    return { g, h: 1.85, tocca: (S) => { accesa = !accesa; S.sfx.interruttore(); luce.intensity = accesa ? 1.2 : 0; para.material.emissiveIntensity = accesa ? 0.6 : 0; } };
+    return { g, h: 1.85, tocca: (S) => { accesa = !accesa; S.sfx.interruttore(); para.material.emissiveIntensity = accesa ? 0.9 : 0; } };
   },
   // lampione al neon (parco cyberpunk)
   lampione(o) {
     const g = new THREE.Group(), c = o.colore ?? 0x7df9ff;
     cil(g, 0.05, 0.07, 2.4, metallo(0x2b3045), 0, 1.2, 0, 10);
     const t = box(g, 0.4, 0.06, 0.12, neon(c), 0.15, 2.4, 0);
-    const luce = new THREE.PointLight(c, 1.5, 4); luce.position.set(0.15, 2.3, 0); g.add(luce);
     let acceso = true;
-    return { g, h: 2.7, tocca: (S) => { acceso = !acceso; S.sfx.interruttore(); luce.intensity = acceso ? 1.5 : 0; t.material.color.setHex(acceso ? c : 0x222833); } };
+    return { g, h: 2.7, tocca: (S) => { acceso = !acceso; S.sfx.interruttore(); t.material.color.setHex(acceso ? c : 0x222833); } };
   },
   libri(o) {
     const g = new THREE.Group(), colori = [0xff5fa8, 0x3d8bff, 0x2fbf71, 0xffd23f, 0x8b5cf6];

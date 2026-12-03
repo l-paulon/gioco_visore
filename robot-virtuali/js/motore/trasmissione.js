@@ -69,7 +69,7 @@ export class Trasmissione {
   dopoIlRender(dt) {
     if (!this.spettatori.size || !this.traccia) return;
     this.t += dt;
-    if (this.t < 1 / 15) return;
+    if (this.t < (this.renderer.xr.isPresenting ? 1 / 10 : 1 / 15)) return;
     this.t = 0;
     const r = this.renderer;
     if (r.xr.isPresenting) {
@@ -80,13 +80,15 @@ export class Trasmissione {
       if (this.primo) { this.camSpett.position.copy(pos); this.camSpett.quaternion.copy(q); this.primo = false; }
       this.camSpett.position.lerp(pos, 0.5); this.camSpett.quaternion.slerp(q, 0.35);
       const tela = r.domElement;
-      if (tela.width !== 960) { tela.width = 960; tela.height = 540; }
+      if (tela.width !== 640) { tela.width = 640; tela.height = 360; }
       this.camSpett.aspect = 16 / 9; this.camSpett.updateProjectionMatrix();
+      const prima = r.getRenderTarget();
       r.xr.enabled = false;
       const pr = r.getPixelRatio();
-      r.setRenderTarget(null); r.setViewport(0, 0, 960 / pr, 540 / pr);
+      r.setRenderTarget(null); r.setViewport(0, 0, 640 / pr, 360 / pr);
       r.render(this.scena, this.camSpett);
       r.xr.enabled = true;
+      r.setRenderTarget(prima); // si torna al bersaglio del visore
     } else this.primo = true;
     if (this.traccia.requestFrame) this.traccia.requestFrame();
   }

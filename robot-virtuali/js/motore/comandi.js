@@ -56,8 +56,8 @@ export class Comandi {
     if (!trovato.terreno) { trovato.oggetto.userData.clic(trovato.punto); return; }
     if (this.suTerreno) { this.suTerreno(trovato.punto); return; } // es. lanciare la palla a Loona
     if (!this.teletrasporto) return;
+    // nel visore ci si sposta solo con la levetta (niente teletrasporto puntando il pavimento)
     if (this.modalita === 'pc') this.cammina(trovato.punto);
-    else this.vaiA(trovato.punto);
   }
   evidenzia(chiave, trovato) {
     const o = trovato && !trovato.terreno ? trovato.oggetto : null;
@@ -210,8 +210,27 @@ export class Comandi {
       const t = this.cerca();
       this.evidenzia('C' + i, t);
       c.userData.linea.scale.z = t ? Math.max(0.05, t.punto.distanceTo(this.raggio.ray.origin)) : 3;
-      if (t && t.terreno && (this.teletrasporto || this.suTerreno) && !segno) { segno = true; this.segno.position.copy(t.punto); this.segno.position.y += 0.02; }
+      if (t && t.terreno && this.suTerreno && !segno) { segno = true; this.segno.position.copy(t.punto); this.segno.position.y += 0.02; }
       const gp = c.userData.sorgente.gamepad;
+      const sinistra = c.userData.sorgente.handedness === 'left';
+      // levetta SINISTRA: si cammina (piano, nella direzione dello sguardo)
+      if (gp && gp.axes.length >= 4 && sinistra) {
+        const lx = gp.axes[2], ly = gp.axes[3];
+        if (this.teletrasporto && Math.hypot(lx, ly) > 0.18) {
+          this.ultimoInput = performance.now();
+          const yaw = this.sguardo(), v = 1.3 * dt;
+          const avanti = -ly, lato = lx;
+          const dx = (-Math.sin(yaw) * avanti + Math.cos(yaw) * lato) * v, dz = (-Math.cos(yaw) * avanti - Math.sin(yaw) * lato) * v;
+          this.rig.position.x += dx; this.rig.position.z += dz;
+          // limiti della stanza sulla testa (non sul centro del "rig")
+          if (this.limita) {
+            const testa = this.camera.getWorldPosition(new THREE.Vector3()), prima = testa.clone();
+            this.limita(testa); this.rig.position.x += testa.x - prima.x; this.rig.position.z += testa.z - prima.z;
+          }
+        }
+        return;
+      }
+      // levetta DESTRA: si gira a scatti di 30° (più comodo per lo stomaco di una rotazione continua)
       if (gp && gp.axes.length >= 4) {
         const x = gp.axes[2];
         if (Math.abs(x) > 0.7 && !c.userData.girato) { c.userData.girato = true; this.ultimoInput = performance.now(); this.giraVerso(this.sguardo() - Math.sign(x) * Math.PI / 6); }
