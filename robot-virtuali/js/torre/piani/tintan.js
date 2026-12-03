@@ -60,7 +60,18 @@ export function crea(ctx) {
   scriviMonitor(false);
   // indizio: un cassetto con l'etichetta "TINTAN – da costruire"
   const cassettiera = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.45), mat(0x5a5f6e, { metalness: 0.4 })); cassettiera.position.set(-3.1, 0.4, -5.3); cassettiera.rotation.y = 0.6; stanza.add(cassettiera);
-  ctx.indizio(-3.0, 0.95, -5.1);
+  // arredi della sala server; l'indizio (dal cassetto di Tintan) è nella cassetta degli attrezzi rossa
+  ctx.arreda([
+    { tipo: 'attrezzi', x: -3.4, z: -2.2, indizio: true },
+    { tipo: 'scatola', x: 3.3, z: -2.0, colore: 0x8a7a5a },
+    { tipo: 'armadietto', x: 3.7, z: -3.6 },
+    { tipo: 'sedia', x: 2.6, z: -0.8 },
+    { tipo: 'floppy', x: -2.6, z: -0.8 },
+    { tipo: 'bidone', x: -3.6, z: -3.9, colore: 0x5a5f6e },
+    { tipo: 'scatoloni', x: -2.2, z: -6.2 },
+    { tipo: 'barattolo', x: -1.6, z: -0.7 },
+    { tipo: 'giocattolo', x: 1.5, z: -0.6, colore: 0xff3045 },
+  ]);
   const antenna = new THREE.Group();
   const asta = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.6, 8), mat(0xcfd6e4, { metalness: 0.6 })); asta.position.y = 0.3;
   const sfera = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshStandardMaterial({ color: 0x7dffb0, emissive: 0x2fbf71, emissiveIntensity: 1 })); sfera.position.y = 0.65;
@@ -70,6 +81,8 @@ export function crea(ctx) {
   const cubo = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb300, emissiveIntensity: 0.5 }));
   cubo.position.y = 0.2; const freccia = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 12), mat(0x1d2433)); freccia.rotation.x = Math.PI / 2; freccia.position.set(0, 0.2, 0.2);
   pacchetto.gruppo.add(cubo, freccia);
+  // occhi sul lato davanti: si capisce subito dove "guarda" il pacchetto (e quindi dove va con ⬆ Avanti)
+  for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.01), new THREE.MeshBasicMaterial({ color: 0x1d2433 })); o.position.set(s * 0.06, 0.25, 0.141); pacchetto.gruppo.add(o); }
 
   // ---------- Tintan ----------
   const tintan = ctx.personaggi.tintan;
@@ -139,7 +152,7 @@ export function crea(ctx) {
   const scelte = new THREE.Group(); scelte.position.set(-0.45, 0, -1.45); scelte.rotation.y = 0.2; stanza.add(scelte);
   const emozione = new THREE.Group(); stanza.add(emozione);
   function faseEmpatia() {
-    fasi.vai('empatia');
+    fasi.vai('empatia'); ctx.fermo(false);
     griglia.g.clear(); consolle.visible = false; ctx.sguardoPC(-0.15);
     scriviSchermo('programma_dispetti.exe', 'ERRORE: nessun dispetto possibile', '#5a5f6e');
     ctx.posiziona(0, -0.6, 0, { pitchPC: -0.15 });
@@ -189,6 +202,7 @@ export function crea(ctx) {
   }
 
   return {
+    strumento: () => consolle.g,
     nome: 'tintan',
     tintan,
     boss: null,
@@ -204,6 +218,7 @@ export function crea(ctx) {
     async inizia() {
       if (ctx.superato) { await ctx.posiziona(0, -1.0, 0, { pitchPC: -0.3 }); return; }
       await ctx.posiziona(0, -0.5, 0, { pitchPC: -0.78, altezzaPC: 2.3 });
+      ctx.fermo(true); // durante le carte si resta al posto di comando
       tintan.pronto.then(() => { tintan.guarda(ctx.camera.getWorldPosition(new THREE.Vector3())); tintan.dici(T.arrivo[0], 4); });
       setTimeout(corsetta, 4000);
     },
@@ -212,7 +227,8 @@ export function crea(ctx) {
     update(dt, now) {
       // (Tintan lo aggiorna main.js, perché alla fine sale anche sul tetto)
       if (Math.random() < 0.3) { const l = leds[Math.floor(Math.random() * leds.length)]; l.visible = !l.visible; }
-      if (bug && fasi.fase === 'debug') cubo.rotation.y = now;
+      // il pacchetto non gira più su se stesso (confondeva la direzione): fluttua su e giù
+      if (bug && fasi.fase === 'debug') cubo.position.y = 0.2 + Math.sin(now * 2) * 0.03;
     },
     prova: { fasi, aggiusta: () => { programma = [...liv.soluzione]; disegna(); }, prova, scelte },
   };

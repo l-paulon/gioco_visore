@@ -111,7 +111,21 @@ export function crea(ctx) {
   const leggio = new THREE.Group(); leggio.position.set(-3.2, 0, -5.6); leggio.rotation.y = 0.7; stanza.add(leggio);
   const asta = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 1.1, 6), mat(0x9aa3b5)); asta.position.y = 0.55; leggio.add(asta);
   const piano = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.02), mat(0x2b2f40)); piano.position.set(0, 1.12, 0); piano.rotation.x = -0.5; leggio.add(piano);
-  ctx.indizio(-3.2 + 0.05, 1.32, -5.6 + 0.05);
+  // arredi: amplificatori, giradischi, dischi... L'indizio (lo spartito) è nella cassa dei dischi
+  ctx.arreda([
+    { tipo: 'amplificatore', x: -3.6, z: -2.0, colore: 0x7df9ff },
+    { tipo: 'amplificatore', x: 3.6, z: -2.0 },
+    { tipo: 'dischi', x: -3.9, z: -3.6, indizio: true },
+    { tipo: 'giradischi', x: 3.4, z: -4.6 },
+    { tipo: 'cassa', x: 3.1, z: -5.9, colore: 0x3a3f55 },
+    { tipo: 'microfono', x: 1.9, z: -6.4 },
+    { tipo: 'scatola', x: -2.0, z: -7.2 },
+    { tipo: 'cassa', x: 2.3, z: -7.0 },
+    { tipo: 'pouf', x: -2.6, z: -0.6, colore: 0xff5fa8 },
+    { tipo: 'pouf', x: 2.7, z: -0.7, colore: 0x7df9ff },
+    { tipo: 'pouf', x: -3.3, z: -1.2, colore: 0xffd23f },
+    { tipo: 'giocattolo', x: -2.3, z: -2.9, colore: 0xff5fa8 },
+  ]);
 
   // ---------- il boss ----------
   const emo = creaRobot('emo', { altezza: 1.35 });
@@ -148,6 +162,7 @@ export function crea(ctx) {
       ctx.segnala(g, 1.15);
     }
   }
+  const RITMI = 4; // ritmi da riconoscere per calmare EMO
   function preparaRound() {
     const liv = ctx.livello('emo');
     const n = liv >= 3 ? 5 : 4;
@@ -181,11 +196,11 @@ export function crea(ctx) {
     if (cassa.pattern.join() === ritmoEmo.join()) {
       sfx.giusto(); round++; ctx.giusto();
       ctx.misura('ritmo', { esito: 'giusto', rt: Math.round(rt), casse: casse.length });
-      emo.setTilt(1 - round / 3);
+      emo.setTilt(1 - round / RITMI);
       emo.dici(T.ritmoGiusto[Math.min(round - 1, 2)], 2.5);
-      ctx.scritta('♪ ' + round + '/3', v3(0, 3.0, POS_BOSS.z), '#7df9ff');
+      ctx.scritta('♪ ' + round + '/' + RITMI, v3(0, 3.0, POS_BOSS.z), '#7df9ff');
       await emo.balla(2.5);
-      if (round >= 3) { inAscolto = false; return faseCarezze(); }
+      if (round >= RITMI) { inAscolto = false; return faseCarezze(); }
       preparaRound();
     } else {
       errori++; ctx.errore(); emo.scossa(); emo.dici(scegli(T.ritmoSbagliato), 2);
@@ -233,11 +248,11 @@ export function crea(ctx) {
     }
     carezze++; sfx.cuore(); ctx.giusto(); toccatoQuestaVolta = true;
     ctx.misura('gonogo', { esito: 'giusto', rt: Math.round(ora - tAzzurri) });
-    emo.dici(T.carezzaBuona[Math.min(carezze - 1, 2)], 1.8);
+    emo.dici(T.carezzaBuona[Math.min(carezze - 1, T.carezzaBuona.length - 1)], 1.8);
     emo.espressione('love', 1.2);
     ctx.scritta('♥ ' + carezze + '/3', v3(0, 1.9, -2.1), '#ff5fa8');
     occhiAzzurri = false; timerOcchi = 1.3;
-    if (carezze >= 3) guarito();
+    if (carezze >= 4) guarito();
   }
 
   // ---------- fine ----------
@@ -268,6 +283,7 @@ export function crea(ctx) {
   }
 
   return {
+    strumento: () => { const b = new THREE.Box3(); casse.forEach((c) => b.expandByObject(c.g)); return b; },
     nome: 'emo',
     boss: emo,
     anteprima() { guarita = false; emo.gruppo.position.copy(POS_BOSS); emo.setAltezza(1.35); },

@@ -105,6 +105,10 @@
         Nel visore: punta il pavimento e premi il grilletto per spostarti, levetta per girarti.<br>
         <a href="index.html">🏠 Robot virtuali</a> · <button id="bOperatore">📊 area operatore</button> · <button id="bCancella">cancella i progressi</button>
       </div>
+      <div class="piccolo" id="spettatore">
+        📺 <button id="bSpettatore">Mostra il gioco su un altro schermo (spettatore)</button>
+        <span id="spettInfo"></span>
+      </div>
     </div>
   </div>
   <div id="barra" hidden>
@@ -115,6 +119,7 @@
     <button class="btn viola" id="bAR" hidden>🪟 Realtà mista</button>
     <span id="piano" class="btn" style="pointer-events:none">Piano terra</span>
     <span id="moduli"></span>
+    <span id="spettBarra" class="btn" hidden style="pointer-events:none"></span>
     <span id="aiuto">Trascina per guardarti intorno · clic sul pavimento per camminare · i piani sono a destra</span>
   </div>
   <div id="piani"></div>

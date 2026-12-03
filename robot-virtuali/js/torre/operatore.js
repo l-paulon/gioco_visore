@@ -33,6 +33,10 @@ export function preparaOperatore(el, piani) {
     const cf = crea('input', '', { type: 'checkbox', checked: imp.filmato }); film.prepend(cf);
     cf.onchange = () => { imp.filmato = cf.checked; salvaImpostazioni(imp); };
     fs.append(film);
+    const narr = crea('label', ' Racconto e zoom sullo strumento all’ingresso di ogni piano');
+    const cn = crea('input', '', { type: 'checkbox', checked: imp.narrazione !== false }); narr.prepend(cn);
+    cn.onchange = () => { imp.narrazione = cn.checked; salvaImpostazioni(imp); };
+    fs.append(narr);
     scheda.append(fs);
     // sessioni (le più recenti in alto)
     const lista = sessioni().slice().reverse();

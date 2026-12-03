@@ -73,7 +73,21 @@ export function crea(ctx) {
   const cucciaGrande = creaCuccia(1.4); cucciaGrande.position.set(-2.8, 0, -6.4); cucciaGrande.rotation.y = 0.5; stanza.add(cucciaGrande);
   // indizio: una seconda ciotola con scritto "T."
   const ciotola = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.08, 20), mat(0x5a5f6e, { metalness: 0.6 })); ciotola.position.set(-1.9, 0.04, -6.6); stanza.add(ciotola);
-  ctx.indizio(-1.9, 0.35, -6.6);
+  // arredi del parco; l'indizio (la ciotola) è tra i cespugli-LED in fondo a destra
+  ctx.arreda([
+    { tipo: 'panchina', x: -3.3, z: -2.2 },
+    { tipo: 'lampione', x: 3.3, z: -1.7, colore: 0xff5fa8 },
+    { tipo: 'lampione', x: -3.0, z: -5.2 },
+    { tipo: 'distributore', x: 3.2, z: -4.6 },
+    { tipo: 'cespuglio', x: -3.4, z: -3.9, led: true, colore: 0x3de0ff },
+    { tipo: 'cespuglio', x: 2.6, z: -6.3, led: true, colore: 0xff5fa8, indizio: true },
+    { tipo: 'cespuglio', x: 1.2, z: -6.9, led: true, colore: 0x7dffb0 },
+    { tipo: 'osso', x: -1.8, z: -1.0 },
+    { tipo: 'idrante', x: 2.6, z: -0.9 },
+    { tipo: 'bidone', x: -2.6, z: -0.9, colore: 0x8b5cf6 },
+    { tipo: 'frisbee', x: 1.6, z: -5.4 },
+    { tipo: 'scatola', x: -1.2, z: -7.0, colore: 0x5a5f6e },
+  ]);
 
   // ---------- Loona e la palla ----------
   const loona = creaRobot('loona', { altezza: 0.85 });
@@ -127,9 +141,9 @@ export function crea(ctx) {
     const mio = (corri.turno = (corri.turno || 0) + 1);
     while (fasi.fase === 'gioco' && !inseguendo && corri.turno === mio) {
       const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * 1.6;
-      if (Math.random() < 0.3) loona.dici(scegli(T.scappa), 1.5);
-      await loona.vaiA(v3(CENTRO_CORSA.x + Math.sin(a) * r, 0, CENTRO_CORSA.z + Math.cos(a) * r), 2.2 + loona.tilt * 1.5);
-      await wait(0.2 + Math.random() * 0.5);
+      if (Math.random() < 0.2) loona.dici(scegli(T.scappa), 1.8);
+      await loona.vaiA(v3(CENTRO_CORSA.x + Math.sin(a) * r, 0, CENTRO_CORSA.z + Math.cos(a) * r), 1.6 + loona.tilt * 0.6);
+      await wait(0.9 + Math.random() * 0.9); // si ferma un attimo: si capisce dove va
     }
   }
   loona.gruppo.userData.clic = () => toccaLoona();
@@ -171,6 +185,7 @@ export function crea(ctx) {
     ctx.registra(consolle.g); ctx.segnala(consolle.g, 0.45);
     // vista dall'alto sul PC: si vedono insieme consolle e griglia
     await ctx.posiziona(0, -0.5, 0, { pitchPC: -0.78, altezzaPC: 2.3 });
+    ctx.fermo(true);
     tPiano = performance.now();
   }
   async function vai() {
@@ -204,7 +219,7 @@ export function crea(ctx) {
     ctx.fine(errori <= 2 ? 3 : errori <= 5 ? 2 : 1);
   }
   function calma() {
-    fasi.vai('calma'); guarita = true;
+    fasi.vai('calma'); guarita = true; ctx.fermo(false);
     griglia.g.clear(); consolle.visible = false;
     ped.visible = true; scint.visible = true;
     stanza.add(loona.gruppo);
@@ -215,6 +230,7 @@ export function crea(ctx) {
   }
 
   return {
+    strumento: () => palla,
     nome: 'loona',
     boss: loona,
     entra() {
@@ -235,7 +251,7 @@ export function crea(ctx) {
       loona.dici(T.arrivo[0], 2.5);
       corri();
     },
-    esci() { ctx.comandi.suTerreno = null; inMano = false; },
+    esci() { ctx.comandi.suTerreno = null; inMano = false; ctx.fermo(false); },
     rigioca() { ctx.superato = false; this.entra(); this.inizia(); },
     aiuto() { return fasi.fase === 'carte' ? fasi.aiuto(T.aiutiCarte) : fasi.aiuto(T.aiuti); },
     update(dt, now) {
@@ -243,10 +259,12 @@ export function crea(ctx) {
       if (scint.visible) scint.userData.anima(dt, now);
       if (inMano) palla.position.copy(ctx.posizioneMano(stanza));
       // il parco: spento e glitchato, oppure acceso e colorato
-      reticolo.material.opacity = guarita ? 0.35 : (Math.random() < 0.1 ? 0.05 : 0.18);
+      // guasto = luce che "respira" piano, non lampeggi a caso (più calmo e leggibile)
+      const respiro = 0.5 + 0.5 * Math.sin(now * 1.2);
+      reticolo.material.opacity = guarita ? 0.35 : 0.12 + respiro * 0.08;
       reticolo.material.color.setHex(guarita ? 0x3de0ff : 0xff3045);
       for (const f of fiori) {
-        if (!guarita) { f.testa.material.emissive.setHex(Math.random() < 0.05 ? 0xff3045 : 0x220000); f.g.rotation.z = (Math.random() - 0.5) * 0.08; f.petali.forEach((p) => (p.visible = false)); }
+        if (!guarita) { f.testa.material.emissive.setHex(Math.sin(now * 0.8 + f.g.position.x * 2) > 0.92 ? 0xff3045 : 0x330a0a); f.g.rotation.z = -0.25; f.petali.forEach((p) => (p.visible = false)); } // fiori spenti e piegati
         else {
           f.testa.material.emissive.setHex(f.colore); f.g.rotation.z = Math.sin(now + f.g.position.x) * 0.05;
           f.sboccia = Math.max(0, f.sboccia - dt * 0.3);
@@ -254,14 +272,15 @@ export function crea(ctx) {
         }
       }
       for (const fd of farfalle) {
-        const t = now * (guarita ? 0.5 : 1.6) + fd.fase;
-        if (guarita) fd.d.position.set(Math.sin(t) * 2.5, 1.2 + Math.sin(t * 2) * 0.3, -3.6 + Math.cos(t * 1.3) * 2.2);
-        else fd.d.position.set(Math.sin(t * 3.1) * 2.8 + (Math.random() - 0.5) * 0.2, 1.3 + Math.sin(t * 5) * 0.6, -3.6 + Math.cos(t * 2.3) * 2.4);
+        const t = now * (guarita ? 0.35 : 0.25) + fd.fase;
+        if (guarita) fd.d.position.set(Math.sin(t) * 2.5, 1.2 + Math.sin(t * 2) * 0.25, -3.6 + Math.cos(t * 1.3) * 2.2);
+        // guaste: volano basse e stanche, a scatti lenti (come un drone con la batteria scarica)
+        else fd.d.position.set(Math.sin(t) * 2.6, 0.55 + Math.abs(Math.sin(t * 1.5)) * 0.35, -3.6 + Math.cos(t * 0.8) * 2.3);
         fd.d.rotation.y = t + Math.PI / 2;
-        fd.ali.forEach((a, i) => { a.rotation.y = (i ? -1 : 1) * Math.sin(now * (guarita ? 14 : 30)) * 0.9; a.material.color.setHex(guarita ? NEON[farfalle.indexOf(fd) % NEON.length] : 0xff3045); });
+        fd.ali.forEach((a, i) => { a.rotation.y = (i ? -1 : 1) * Math.sin(now * (guarita ? 9 : 5)) * 0.7; a.material.color.setHex(guarita ? NEON[farfalle.indexOf(fd) % NEON.length] : 0xff3045); });
         if (fd.inseguita && fasi.fase === 'calma') loona.guarda(fd.d.getWorldPosition(new THREE.Vector3()));
       }
-      cucciaGrande.userData.luci.forEach((m) => m.color.setHex(guarita ? 0x3de0ff : (Math.random() < 0.2 ? 0xff3045 : 0x220000)));
+      cucciaGrande.userData.luci.forEach((m, i) => m.color.setHex(guarita ? 0x3de0ff : (Math.sin(now * 1.5 + i) > 0.7 ? 0xff3045 : 0x220000)));
       if (fasi.fase === 'calma' && toccatoConMano(loona.testa, ctx.mani(), 0.12)) loona.accarezzato();
     },
     prova: { fasi, prendiPalla, lancia, loona, vai, soluzione: () => liv && liv.soluzione, metti: (p) => { programma = [...p]; disegna(); } },

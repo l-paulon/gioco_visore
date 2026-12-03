@@ -53,7 +53,7 @@ export function csv() {
 }
 
 // ---------- impostazioni dell'operatore ----------
-const IMP_BASE = { livelloIniziale: {}, aiutiAutomatici: true, erroriPrimaDellAiuto: 3, filmato: true };
+const IMP_BASE = { livelloIniziale: {}, aiutiAutomatici: true, erroriPrimaDellAiuto: 3, filmato: true, narrazione: true };
 export function impostazioni() {
   try { return { ...IMP_BASE, ...JSON.parse(localStorage.getItem(CHIAVE_IMP) || '{}') }; } catch { return { ...IMP_BASE }; }
 }

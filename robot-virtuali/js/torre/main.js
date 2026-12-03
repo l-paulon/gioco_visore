@@ -1,17 +1,19 @@
 // LA TORRE DEI ROBOT – avvio, ascensore, storia, modalità (PC, VR, realtà mista) ed evento.
 import * as THREE from 'three';
-import { updateTweens, updateEffects, wait, animate } from '../esterni.js';
+import { updateTweens, updateEffects, wait, animate, confetti } from '../esterni.js';
 import { Torre, CENTRO, RAGGIO } from './torre.js';
 import { Comandi } from '../motore/comandi.js';
 import { pannello, pulsante, scrittaVolante, COLORI } from '../motore/ui3d.js';
 import { sblocca, sfx } from '../motore/suoni.js';
 import { leggi, scrivi, nuovaPartita, cancellaTutto, superato, livello, vinto, haModulo, prendiModulo, haIndizio, prendiIndizio } from '../motore/salvataggio.js';
 import { nuovaSessione, misura, impostazioni } from '../motore/registro.js';
+import { arreda } from './arredi.js';
 import { Regia } from './regia.js';
+import { Trasmissione } from '../motore/trasmissione.js';
 import { Filmato } from './filmato.js';
 import { preparaOperatore } from './operatore.js';
 import { RobotLaboratorio } from '../robot/laboratorio.js';
-import { INTRO, PIANI, TETTO, SOTTOTITOLI_PIANO, MODULI as MODULI_PREMIO, INDIZI, DIARIO } from './testi.js';
+import { INTRO, PIANI, TETTO, SOTTOTITOLI_PIANO, NARRAZIONE, MODULI as MODULI_PREMIO, INDIZI, DIARIO } from './testi.js';
 import * as pianoEmo from './piani/emo.js';
 import * as pianoLoona from './piani/loona.js';
 import * as pianoAibi from './piani/aibi.js';
@@ -22,7 +24,8 @@ import * as pianoTetto from './piani/tetto.js';
 try { window.speechSynthesis.speak = () => {}; } catch { /* niente */ }
 
 // ---------- motore ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+// preserveDrawingBuffer: serve alla trasmissione per lo spettatore (si cattura la tela dopo il disegno)
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -43,9 +46,11 @@ comandi.limita = (pos) => {
   const d = new THREE.Vector2(pos.x - CENTRO.x, pos.z - CENTRO.z);
   if (d.length() > RAGGIO - 0.5) { d.setLength(RAGGIO - 0.5); pos.x = CENTRO.x + d.x; pos.z = CENTRO.z + d.y; }
 };
-const regia = new Regia({ scena, camera, comandi });
+const regia = new Regia({ scena, camera, comandi, renderer });
+// trasmissione a spettatore.html (si attiva dal menu: "📺 Spettatore")
+const trasmissione = new Trasmissione({ renderer, scena, camera });
 // (usati dai piani mentre si costruiscono)
-const segnalati = [], indizi = [], scritte = [];
+const segnalati = [], indizi = [], scritte = [], arrediPiani = [];
 const geoSegnale = new THREE.TorusGeometry(0.07, 0.015, 6, 20);
 let erroriDiFila = 0;
 const dom = (id) => document.getElementById(id);
@@ -57,6 +62,7 @@ function sottotitolo(nome, testo) {
   const el = dom('sottotitoli'); el.innerHTML = '';
   const b = document.createElement('b'); b.textContent = nome + ': ';
   el.append(b, document.createTextNode(testo)); el.hidden = false;
+  trasmissione.invia({ sottotitolo: nome + ': ' + testo });
   timerSott = Math.max(3, testo.length * 0.07);
 }
 const collega = (r) => { r.alParlare = sottotitolo; return r; };
@@ -112,7 +118,20 @@ function preparaAtrio() {
   setTimeout(() => oggettoVivo(campanello, () => { sfx.scintilla(); personaggi.binot.fai('aiuta', 'Din din! Eccomi! Serve aiuto? L’ascensore è dietro di voi.'); }, 0.25));
   setTimeout(() => oggettoVivo(bacheca, () => personaggi.galaxine.dici('Ogni piano custodisce una capacità dei robot. Si sale in ordine: l’ascensore ha energia per un piano alla volta.', 6), 0.5));
   // l'indizio del piano terra: un disegno strappato, vicino alla pianta in fondo
-  setTimeout(() => mettiIndizio(0, atrio, 2.7, 0.35, -6.1));
+  // arredi dell'atrio; l'indizio (il disegno strappato) è nella cassetta delle lettere
+  setTimeout(() => arredaPiano(0, [
+    { tipo: 'tappeto', x: 0, z: -2.6, r: 1.5, colore: 0xffe3b0 },
+    { tipo: 'posta', x: -3.3, z: -3.0, indizio: true },
+    { tipo: 'divano', x: 3.4, z: -3.5 },
+    { tipo: 'lampada', x: 3.85, z: -2.2 },
+    { tipo: 'pouf', x: 2.6, z: -1.0, colore: 0xff5fa8 },
+    { tipo: 'acqua', x: -2.2, z: -6.6 },
+    { tipo: 'scatoloni', x: -3.4, z: -4.6 },
+    { tipo: 'scatola', x: 2.0, z: -6.9 },
+    { tipo: 'regalo', x: -1.2, z: -6.9 },
+    { tipo: 'giocattolo', x: -1.0, z: -1.0 },
+    { tipo: 'libri', x: 2.9, z: -4.7 },
+  ]));
   const { binot, galaxine } = personaggi;
   atrio.add(binot.gruppo, galaxine.gruppo);
   binot.gruppo.position.set(-1.25, 0, -2.4); galaxine.gruppo.position.set(1.25, 0, -2.4);
@@ -166,15 +185,36 @@ for (let k = 1; k < MODULI.length; k++) {
     // un errore: dopo alcuni errori di fila, se l'operatore lo vuole, Galaxine aiuta da sola
     errore: () => contaErrore(k),
     giusto: () => (erroriDiFila = 0),
+    // posto fisso: durante le carte non ci si sposta per sbaglio (la consolle resta sotto la mano e la vista sulla griglia)
+    fermo: (v) => { comandi.teletrasporto = !v && comandi.modalita !== 'ar'; comandi.camminata = null; },
     haModulo,
     segnala: (obj, h = 0.4) => segnala(obj, h),
     oggettoVivo: (obj, reazione, h) => oggettoVivo(obj, reazione, h),
     indizio: (x, y, z) => mettiIndizio(k, torre.piani[k].arredi, x, y, z),
+    // riempie la stanza di arredi; il contenitore con indizio:true nasconde l'indizio del piano
+    arreda: (lista) => arredaPiano(k, lista),
   };
   piani[k] = { ctx, gioco: MODULI[k].crea(ctx), id };
 }
 const filmato = new Filmato({ renderer, scena, camera, torre, personaggi, piani, comandi });
 
+// ---------- arredi delle stanze (js/torre/arredi.js) ----------
+function arredaPiano(k, lista) {
+  const stanza = torre.piani[k].arredi;
+  arrediPiani[k] = arreda(stanza, lista, {
+    vivo: (obj, reazione, h) => oggettoVivo(obj, reazione, h),
+    indizio: (x, y, z) => mettiIndizio(k, stanza, x, y, z, true),
+    sfx,
+    scritta: (testo, pos) => scritte.push(scrittaVolante(scena, testo, pos, COLORI.viola)),
+    coriandoli: (pos, genitore) => confetti(genitore, pos, 40, 0.5),
+    // il robot del piano (o Binot e Galaxine nell'atrio) si gira a guardare cosa avete trovato
+    guarda: (p) => {
+      const chi = k === 0 ? [personaggi.binot, personaggi.galaxine] : [piani[k]?.gioco?.boss, k === PIANI.length ? personaggi.tintan : null];
+      chi.forEach((r) => r && r.guarda && r.guarda(p));
+    },
+    dici: (testo) => sottotitolo('🔊', testo),
+  });
+}
 // ---------- oggetti vivi, Sonar di EMO, indizi della trama ----------
 // oggetto vivo: si tocca e reagisce (rimbalzo, suono, e quello che il piano decide)
 function oggettoVivo(obj, reazione, h = 0.4) {
@@ -195,7 +235,7 @@ function segnala(obj, h) {
   m.userData.ignora = true; m.visible = false; m.position.y = h; m.userData.h = h;
   obj.add(m); segnalati.push(m);
 }
-function mettiIndizio(k, stanza, x, y, z) {
+function mettiIndizio(k, stanza, x, y, z, nascosto = false) {
   const def = INDIZI.find((i) => i.piano === k);
   if (!def) return null;
   const g = new THREE.Group(); g.position.set(x, y, z); stanza.add(g);
@@ -212,7 +252,9 @@ function mettiIndizio(k, stanza, x, y, z) {
     radio(`📜 ${def.titolo} (${n} di ${INDIZI.length}). ${def.testo}${extra}`);
     g.visible = false; aggiornaBraccialetto();
   };
-  g.visible = !haIndizio(def.id);
+  g.userData.nascosto = nascosto;
+  g.userData.daPrendere = () => !haIndizio(def.id);
+  g.visible = !haIndizio(def.id) && !nascosto;
   comandi.registra(g); segnala(g, 0.3);
   indizi.push(g);
   return g;
@@ -332,6 +374,17 @@ async function vaiAlPiano(k) {
   regia.cartello(NOMI_PIANI[k], SOTTOTITOLI_PIANO[k]);
   comandi.teletrasporto = !ar;
   inViaggio = false;
+  // micro-narrazione: cosa è successo al robot + zoom sulla cosa da usare (solo se il piano è ancora da risolvere)
+  const n = g && NARRAZIONE[g.id];
+  if (n && !g.ctx.superato && g.gioco.strumento && impostazioni().narrazione !== false) {
+    await wait(1.2);
+    if (pianoAttuale !== k) return;
+    radio(n.storia);
+    await wait(2.2);
+    if (pianoAttuale !== k) return;
+    await regia.zoom(g.gioco.strumento(), { titolo: n.titolo, testo: n.strumento, sec: 5 });
+    if (pianoAttuale !== k) return;
+  }
   if (g) g.gioco.inizia ? g.gioco.inizia() : null;
 }
 // luce di ogni piano: la sala della musica e quella dei server sono buie
@@ -341,6 +394,7 @@ function entraNelPiano() {
   torre.emi.intensity = LUCE[pianoAttuale]; torre.sole.intensity = LUCE[pianoAttuale] * 0.8;
   aggiornaPulsantiera();
   dom('piano').textContent = NOMI_PIANI[pianoAttuale];
+  trasmissione.invia({ piano: NOMI_PIANI[pianoAttuale] });
   if (!g) return;
   erroriDiFila = 0;
   g.ctx.superato = g.id !== 'tetto' && superato(g.id);
@@ -389,7 +443,7 @@ function ricomincia(tipo) {
   if (t.gioco.giaUsato) { t.ctx.stanza.clear(); t.gioco = pianoTetto.crea(t.ctx); }
   // la torre vista da fuori: rossa dove c'è ancora il glitch, accesa dove i robot sono stati aiutati
   torre.piani.forEach((p, k) => torre.illumina(k, k === 0 || (k <= PIANI.length && superato(PIANI[k - 1].id)) ? 'acceso' : 'glitch'));
-  indizi.forEach((g) => { const def = INDIZI.find((i) => i.piano === torre.piani.findIndex((p) => p.arredi === g.parent)); g.visible = !(def && haIndizio(def.id)); });
+  indizi.forEach((g) => { const def = INDIZI.find((i) => i.piano === torre.piani.findIndex((p) => p.arredi === g.parent)); g.visible = !(def && haIndizio(def.id)) && !g.userData.nascosto; });
   torre.porte(true, 0.01); torre.display('T · TERRA');
   regia.posto = null;
   entraNelPiano();
@@ -468,10 +522,46 @@ if (navigator.xr) {
 aggiornaPulsantiera();
 preparaOperatore(dom('operatore'), PIANI);
 dom('bOperatore').onclick = () => (dom('operatore').hidden = false);
+// vista spettatore: codice da scrivere in spettatore.html (sullo schermo del proiettore)
+const linkSpettatore = new URL('spettatore.html', location.href).href;
+trasmissione.alCambio = (t) => {
+  const info = dom('spettInfo'), barra = dom('spettBarra');
+  const testi = {
+    avvio: 'collegamento in corso…',
+    attiva: `Codice <b>${t.codice}</b> · sul proiettore apri <a href="${linkSpettatore}" target="_blank">${linkSpettatore.replace(/^https?:\/\//, '')}</a> · <button id="bSpettFerma">ferma</button>`,
+    collegata: `🔴 In onda · codice <b>${t.codice}</b> · <button id="bSpettFerma">ferma</button>`,
+    errore: 'Non riesco a collegarmi (serve internet). Riprova tra poco.',
+    spenta: '',
+  };
+  info.innerHTML = testi[t.stato] || '';
+  dom('bSpettatore').hidden = t.attiva || t.stato === 'avvio';
+  const f = dom('bSpettFerma'); if (f) f.onclick = () => trasmissione.ferma();
+  barra.hidden = !t.attiva; barra.textContent = t.stato === 'collegata' ? `🔴 In onda · ${t.codice}` : `📺 ${t.codice}`;
+};
+dom('bSpettatore').onclick = () => trasmissione.avvia().catch(() => {});
 mostraMenu();
 
 // ---------- ciclo ----------
 const orologio = new THREE.Clock();
+// ---------- entrare in ascensore: si accende la pulsantiera e si sceglie il piano ----------
+// Si può tornare in cabina camminando (o col teletrasporto) da qualunque punto della stanza.
+comandi.terreni.push(torre.pedana);
+let inCabina = true;
+const occhi = new THREE.Vector3();
+function controllaCabina(now) {
+  camera.getWorldPosition(occhi);
+  const dentro = Math.hypot(occhi.x, occhi.z) < 0.6;
+  torre.alone.material.opacity = dentro && inGioco && !inViaggio ? 0.28 + Math.sin(now * 4) * 0.18 : 0;
+  if (inViaggio || !inGioco || filmato.attivo) { inCabina = dentro; return; }
+  if (dentro === inCabina) return;
+  inCabina = dentro;
+  if (dentro) {
+    sfx.din();
+    torre.display('SCEGLI IL PIANO', '▲▼');
+    sottotitolo('🛗 Ascensore', 'Tocca un piano sulla pulsantiera qui a destra.');
+    if (comandi.modalita === 'pc') comandi.giraVerso(Math.atan2(-0.56, 0.42)); // sul PC lo sguardo va sulla pulsantiera
+  } else torre.display(NOMI_CORTI[pianoAttuale].toUpperCase());
+}
 function passo(dt, now) {
   updateTweens(dt); updateEffects(dt);
   comandi.update(dt);
@@ -483,10 +573,12 @@ function passo(dt, now) {
   if (timerRadio > 0) { timerRadio -= dt; if (timerRadio <= 0) radioPannello.clear(); }
   regia.update(dt);
   filmato.update(dt);
+  controllaCabina(now);
   // Sonar di EMO: i segnali sopra le cose da toccare
   const sonar = haModulo('sonar');
   for (const m of segnalati) { m.visible = sonar; if (sonar) { m.position.y = m.userData.h + Math.sin(now * 3) * 0.04; m.rotation.x = Math.PI / 2; m.material.opacity = 0.5 + Math.sin(now * 5) * 0.4; } }
   for (const g of indizi) if (g.visible) g.userData.anima(now);
+  for (const k of [pianoAttuale - 1, pianoAttuale, pianoAttuale + 1]) if (arrediPiani[k]) arrediPiani[k].update(dt, now);
   if (timerSott > 0) { timerSott -= dt; if (timerSott <= 0) dom('sottotitoli').hidden = true; }
 }
 renderer.setAnimationLoop(() => {
@@ -495,6 +587,7 @@ renderer.setAnimationLoop(() => {
   // modalità evento: dopo 3 minuti senza toccare niente si ricomincia da capo per il visitatore dopo
   if (evento && inGioco && !inViaggio && performance.now() - comandi.ultimoInput > 180000) { comandi.ultimoInput = performance.now(); avvia('nuova'); }
   renderer.render(scena, filmato.cameraAttiva || camera);
+  trasmissione.dopoIlRender(dt);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 

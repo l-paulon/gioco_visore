@@ -27,11 +27,13 @@ export function cancellaTutto() {
 export const superato = (piano) => !!leggi().piani[piano];
 // livello di una sfida: sale ogni volta che la si vince (rigiocando è più difficile)
 // (l'operatore può scegliere il livello di partenza)
-export const livello = (sfida) => leggi().livelli[sfida] || impostazioni().livelloIniziale[sfida] || 1;
+// BASE = livello della prima partita (2: un po' più impegnativo del minimo; si scende a 1 se serve)
+const BASE = 2;
+export const livello = (sfida) => leggi().livelli[sfida] || impostazioni().livelloIniziale[sfida] || BASE;
 // difficoltà "a gradini": sale dopo una sfida riuscita bene, scende di uno se è andata con molti errori
 export function vinto(piano, stelle, sfide = []) {
   scrivi((s) => {
-    for (const k of sfide) { const l = s.livelli[k] || impostazioni().livelloIniziale[k] || 1; s.livelli[k] = Math.max(1, Math.min(5, l + (stelle >= 2 ? 1 : -1))); }
+    for (const k of sfide) { const l = s.livelli[k] || impostazioni().livelloIniziale[k] || BASE; s.livelli[k] = Math.max(1, Math.min(5, l + (stelle >= 2 ? 1 : -1))); }
     s.piani[piano] = { stelle: Math.max(stelle, s.piani[piano]?.stelle || 0) };
   });
 }

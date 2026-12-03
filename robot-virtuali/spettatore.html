@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La torre dei robot · spettatore</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #14162a; color: #fff; font-family: 'Nunito', system-ui, sans-serif; overflow: hidden; }
+    video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+    #entra { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 30%, #3b2f7a, #14162a); }
+    .scheda { background: #fff; color: #1d2433; border-radius: 28px; padding: 32px 36px; width: min(520px, 92vw); text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+    .scheda h1 { margin: 6px 0 4px; font-size: 32px; font-weight: 900; }
+    .scheda p { color: #5a6178; margin: 6px 0 18px; }
+    #codice { font: 900 56px 'Nunito', sans-serif; letter-spacing: 14px; width: 260px; text-align: center; border: 4px solid #8b5cf6; border-radius: 18px; padding: 6px 0 6px 14px; outline: none; }
+    button { font: inherit; font-weight: 800; border: 0; border-radius: 999px; padding: 12px 26px; cursor: pointer; }
+    #bCollega { background: #ff7a3d; color: #fff; font-size: 20px; margin-top: 18px; }
+    #stato { min-height: 24px; margin-top: 12px; font-weight: 800; color: #8b5cf6; }
+    .aiuto { font-size: 14px; color: #6a7186; margin-top: 14px; text-align: left; }
+    #sopra { position: fixed; top: 14px; left: 14px; right: 14px; display: flex; gap: 10px; align-items: center; pointer-events: none; }
+    #sopra > * { pointer-events: auto; }
+    .pill { background: rgba(255,255,255,.92); color: #1d2433; border-radius: 999px; padding: 8px 16px; font-weight: 900; }
+    .pill.rosso { background: #ff3045; color: #fff; }
+    #bSchermo { margin-left: auto; background: rgba(255,255,255,.92); color: #1d2433; }
+    #sottotitoli { position: fixed; left: 50%; bottom: 5vh; transform: translateX(-50%); max-width: 80vw; background: rgba(20,22,35,.85); border-radius: 18px; padding: 12px 22px; font-size: clamp(18px, 2.4vw, 32px); font-weight: 800; text-align: center; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <video id="video" autoplay playsinline muted></video>
+  <div id="sopra" hidden>
+    <span class="pill rosso">🔴 In diretta</span>
+    <span class="pill" id="piano">La torre dei robot</span>
+    <button id="bSchermo">⛶ Schermo intero</button>
+  </div>
+  <div id="sottotitoli" hidden></div>
+
+  <div id="entra">
+    <div class="scheda">
+      <div style="font-size:44px">📺 🗼</div>
+      <h1>Guarda chi gioca</h1>
+      <p>Scrivi il codice che compare nel gioco<br>(menu della torre → “Mostra il gioco su un altro schermo”).</p>
+      <input id="codice" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····">
+      <div><button id="bCollega">Collegati</button></div>
+      <div id="stato"></div>
+      <div class="aiuto">
+        • Serve internet su tutti e due i dispositivi (anche reti diverse vanno bene).<br>
+        • Il video va direttamente dal visore a questo schermo: non passa da nessun nostro server.<br>
+        • Nel visore la vista viene ammorbidita, per non far girare la testa a chi guarda.
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    const PREFISSO = 'torre-dei-robot-';
+    const $ = (id) => document.getElementById(id);
+    const stato = (t) => ($('stato').textContent = t);
+    let peer = null, timerSott = null;
+
+    async function collega() {
+      const codice = $('codice').value.replace(/\D/g, '');
+      if (codice.length !== 4) return stato('Il codice ha 4 cifre.');
+      stato('Collegamento in corso…');
+      try {
+        const { Peer } = await import('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm');
+        if (peer) peer.destroy();
+        peer = new Peer();
+        peer.on('error', (e) => stato(e.type === 'peer-unavailable' ? 'Nessuna torre con questo codice: controlla che la trasmissione sia attiva.' : 'Errore di collegamento: ' + e.type));
+        peer.on('open', () => {
+          const conn = peer.connect(PREFISSO + codice, { reliable: true });
+          conn.on('open', () => stato('Collegato! Aspetto il video…'));
+          conn.on('data', mostraDati);
+          conn.on('close', () => { stato('La trasmissione si è interrotta.'); $('entra').hidden = false; $('sopra').hidden = true; });
+        });
+        // il gioco ci chiama col video
+        peer.on('call', (chiamata) => {
+          chiamata.answer();
+          chiamata.on('stream', (s) => {
+            $('video').srcObject = s; $('video').play().catch(() => {});
+            $('entra').hidden = true; $('sopra').hidden = false;
+            history.replaceState(null, '', '?codice=' + codice);
+          });
+        });
+      } catch (e) { stato('Non riesco a caricare il collegamento: serve internet.'); }
+    }
+    function mostraDati(d) {
+      if (d.piano) $('piano').textContent = d.piano;
+      if (d.sottotitolo) {
+        const el = $('sottotitoli'); el.textContent = d.sottotitolo; el.hidden = false;
+        clearTimeout(timerSott); timerSott = setTimeout(() => (el.hidden = true), Math.max(3500, d.sottotitolo.length * 80));
+      }
+    }
+    $('bCollega').onclick = collega;
+    $('codice').onkeydown = (e) => { if (e.key === 'Enter') collega(); };
+    $('bSchermo').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+    const c = new URLSearchParams(location.search).get('codice');
+    if (c) { $('codice').value = c; collega(); } else $('codice').focus();
+  </script>
+</body>
+</html>

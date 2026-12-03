@@ -189,3 +189,28 @@ export const DOMANDE = [
   { id: 'q11', d: 'Cosa fa la carta “Ripeti 3”?', r: ['Fa 3 volte le carte che contiene', 'Ferma il robot', 'Fa girare il robot 3 volte'] },
   { id: 'q12', d: 'Il visore serve a...', r: ['Entrare in un mondo virtuale', 'Cucinare', 'Ricaricare i robot'] },
 ];
+
+// MICRO-NARRAZIONE all'ingresso di ogni piano: cosa è successo al robot (lo racconta Galaxine alla radio)
+// e uno zoom sulla cosa da usare per sbrogliare la situazione.
+export const NARRAZIONE = {
+  emo: {
+    storia: 'Il fulmine ha confuso il lettore musicale di EMO: sente solo rumore, e si arrabbia con chi gli si avvicina.',
+    titolo: '🔍 Le casse colorate',
+    strumento: 'Una sola suona lo stesso ritmo che canta EMO. Ascoltate e scegliete quella giusta.',
+  },
+  loona: {
+    storia: 'Loona ha perso il suo sensore di gioco: corre a vuoto per il parco e non trova più la strada di casa.',
+    titolo: '🔍 La palla',
+    strumento: 'Prima fatela giocare lanciandole la palla. Poi, con le carte-comando, la guiderete alla cuccia.',
+  },
+  aibi: {
+    storia: 'La telecamera di AIBI vede tutto storto: non riconosce più le facce, e gli specchi fanno smorfie.',
+    titolo: '🔍 Le maschere',
+    strumento: 'Guardate che faccia fa AIBI e mostrategli la maschera uguale.',
+  },
+  tintan: {
+    storia: 'Qui ha preso il via tutto: Tintan ha scritto un programma pieno di dispetti... ma forse sotto c’è dell’altro.',
+    titolo: '🔍 La consolle delle carte',
+    strumento: 'Una carta del programma è sbagliata: toccatela per cambiarla e portate il pacchetto all’antenna.',
+  },
+};

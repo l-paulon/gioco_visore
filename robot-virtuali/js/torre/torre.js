@@ -171,7 +171,7 @@ export class Torre {
     const R = BUCO - 0.04, H = 2.35;
     const metallo = mat(0x3d4560, { metalness: 0.5, roughness: 0.35 });
     const pedana = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.06, 40), metallo);
-    pedana.position.y = -0.03; pedana.receiveShadow = true; c.add(pedana);
+    pedana.position.y = -0.03; pedana.receiveShadow = true; c.add(pedana); this.pedana = pedana;
     const bordo = new THREE.Mesh(new THREE.TorusGeometry(R - 0.06, 0.02, 8, 48), new THREE.MeshBasicMaterial({ color: 0x7df9ff }));
     bordo.rotation.x = Math.PI / 2; bordo.position.y = 0.01; c.add(bordo);
     this.lucePedana = bordo.material;
@@ -209,6 +209,9 @@ export class Torre {
     this.pulsantiera.position.set(px, 0, pz); this.pulsantiera.rotation.y = Math.atan2(-px, -pz);
     const piastra = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.03), metallo); piastra.position.set(0, 1.27, -0.02);
     this.pulsantiera.add(piastra);
+    // alone che si accende quando si entra in cabina: "scegli qui il piano"
+    this.alone = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 1.05), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0, depthWrite: false }));
+    this.alone.position.set(0, 1.27, -0.04); this.alone.userData.ignora = true; this.pulsantiera.add(this.alone);
     c.add(this.pulsantiera);
     // luce della cabina
     const luce = new THREE.PointLight(0xfff1d6, 2.5, 4); luce.position.set(0, H - 0.1, 0); c.add(luce);

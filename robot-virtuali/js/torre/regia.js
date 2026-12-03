@@ -6,8 +6,21 @@ import { animate } from '../esterni.js';
 import { pannello } from '../motore/ui3d.js';
 
 export class Regia {
-  constructor({ scena, camera, comandi }) {
-    Object.assign(this, { scena, camera, comandi });
+  constructor({ scena, camera, comandi, renderer }) {
+    Object.assign(this, { scena, camera, comandi, renderer });
+    // FINESTRA ZOOM: una seconda camera inquadra da vicino la cosa da usare; l'immagine va su un pannello
+    // davanti a chi gioca (come un "picture in picture"). Così nel visore la vista non viene mai spostata.
+    this.camZoom = new THREE.PerspectiveCamera(38, 16 / 9, 0.05, 60);
+    this.rtZoom = new THREE.WebGLRenderTarget(768, 432);
+    this.rtZoom.texture.colorSpace = THREE.SRGBColorSpace;
+    this.finestra = new THREE.Group(); this.finestra.visible = false; scena.add(this.finestra);
+    const cornice = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.58), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+    const schermo = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.53), new THREE.MeshBasicMaterial({ map: this.rtZoom.texture }));
+    schermo.position.z = 0.002; this.finestra.add(cornice, schermo);
+    this.finestra.traverse((m) => (m.userData.ignora = true));
+    this.alone = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.025, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, depthTest: false }));
+    this.alone.renderOrder = 50; this.alone.visible = false; this.alone.userData.ignora = true; scena.add(this.alone);
+    this.zoomInfo = null;
     // una sfera nera intorno agli occhi: funziona uguale sul PC e nel visore
     this.velo = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12),
       new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
@@ -57,7 +70,52 @@ export class Regia {
       this.cartello3d.add(p); this.tCartello = 4;
     }
   }
+  // zoom su una cosa (Object3D o punto nel mondo) con titolo e spiegazione, per "sec" secondi
+  zoom(cosa, { titolo = '', testo = '', sec = 5.5 } = {}) {
+    const box = cosa.isBox3 ? cosa : cosa.isObject3D ? new THREE.Box3().setFromObject(cosa) : null;
+    const centro = box && !box.isEmpty() ? box.getCenter(new THREE.Vector3()) : (cosa.isObject3D ? cosa.getWorldPosition(new THREE.Vector3()) : cosa.clone());
+    if (cosa.isBox3) cosa = null;
+    // grandezza della cosa (limitata: la camera non deve finire fuori dalla stanza)
+    const grande = box && !box.isEmpty() ? THREE.MathUtils.clamp(box.getSize(new THREE.Vector3()).length() * 0.6, 0.35, 1.2) : 0.6;
+    const occhi = this.camera.getWorldPosition(new THREE.Vector3());
+    const verso = occhi.clone().sub(centro); verso.y = 0; verso.normalize();
+    // la finestra: davanti a chi gioca, un po' in alto a sinistra (a destra c'è la pulsantiera dell'ascensore)
+    const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
+    const avanti = new THREE.Vector3(0, 0, -1).applyQuaternion(q); avanti.y = 0; avanti.normalize();
+    const destra = new THREE.Vector3(-avanti.z, 0, avanti.x);
+    this.finestra.position.copy(occhi).addScaledVector(avanti, 1.15).addScaledVector(destra, -0.34); this.finestra.position.y = occhi.y + 0.12;
+    this.finestra.lookAt(occhi.x, this.finestra.position.y, occhi.z);
+    while (this.finestra.children.length > 2) this.finestra.remove(this.finestra.children[2]);
+    const t = pannello({ titolo, testo, larghezza: 0.98, colore: '#ffd23f', sfondo: 'rgba(20,22,35,0.92)', inchiostro: '#ffffff', dim: 0.8 });
+    t.position.y = -0.29 - t.userData.altezza / 2 - 0.02; t.userData.ignora = true; this.finestra.add(t);
+    this.finestra.visible = true; this.finestra.scale.setScalar(0.01);
+    this.alone.position.copy(centro); this.alone.scale.setScalar(grande * 0.9); this.alone.visible = true;
+    this.zoomInfo = { centro, verso, grande, t: 0, sec };
+    animate(0.35, (p) => this.finestra.scale.setScalar(Math.max(0.01, p)));
+    return new Promise((r) => (this.zoomInfo.fine = r));
+  }
   update(dt) {
+    if (this.zoomInfo) {
+      const z = this.zoomInfo; z.t += dt;
+      // la camera si avvicina piano (effetto zoom) e gira un poco intorno alla cosa
+      const k = Math.min(1, z.t / z.sec), dist = z.grande * (2.4 - 1.0 * k), ang = (k - 0.5) * 0.5;
+      const dir = z.verso.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+      this.camZoom.position.copy(z.centro).addScaledVector(dir, dist); this.camZoom.position.y = z.centro.y + z.grande * 0.7;
+      this.camZoom.lookAt(z.centro);
+      const occhi = this.camera.getWorldPosition(new THREE.Vector3());
+      this.alone.lookAt(occhi); this.alone.material.opacity = 0.5 + Math.sin(z.t * 6) * 0.4;
+      const xr = this.renderer.xr.enabled;
+      this.finestra.visible = false; this.alone.visible = false; // non devono comparire nella propria inquadratura
+      this.renderer.xr.enabled = false;
+      this.renderer.setRenderTarget(this.rtZoom); this.renderer.render(this.scena, this.camZoom); this.renderer.setRenderTarget(null);
+      this.renderer.xr.enabled = xr;
+      this.finestra.visible = true; this.alone.visible = true;
+      if (z.t >= z.sec) {
+        this.zoomInfo = null; this.alone.visible = false;
+        animate(0.3, (p) => this.finestra.scale.setScalar(Math.max(0.01, 1 - p))).then(() => (this.finestra.visible = false));
+        z.fine && z.fine();
+      }
+    }
     if (this.tCartello > 0) {
       this.tCartello -= dt;
       const p = this.cartello3d.children[0];

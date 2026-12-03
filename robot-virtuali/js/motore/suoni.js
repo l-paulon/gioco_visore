@@ -72,6 +72,15 @@ export const sfx = {
   porta() { rumore(0.6, { vol: 0.05, passa: 500, tipo: 'lowpass' }); nota(180, 0.5, { tipo: 'sine', vol: 0.06, a: 140 }); },
   ascensore(sec = 3) { nota(90, sec, { tipo: 'sawtooth', vol: 0.03, a: 160, filtro: 400, attacco: 0.4 }); nota(1320, 0.3, { vol: 0.08, quando: sec - 0.2 }); nota(1760, 0.4, { vol: 0.08, quando: sec + 0.05 }); },
   ronzio() { nota(140, 0.5, { tipo: 'sawtooth', vol: 0.025, filtro: 500 }); },
+  boing() { nota(180, 0.45, { tipo: 'sine', vol: 0.16, a: 620 }); nota(620, 0.3, { tipo: 'sine', vol: 0.08, quando: 0.12, a: 300 }); },
+  squit() { nota(1400, 0.12, { tipo: 'square', vol: 0.05, a: 1900, filtro: 3000 }); nota(1900, 0.1, { tipo: 'square', vol: 0.05, quando: 0.13, a: 1300, filtro: 3000 }); },
+  fruscio() { rumore(0.5, { vol: 0.09, passa: 4000, tipo: 'highpass' }); },
+  apri() { nota(320, 0.2, { tipo: 'triangle', vol: 0.08, a: 420 }); rumore(0.18, { vol: 0.05, passa: 900 }); },
+  chiudi() { rumore(0.12, { vol: 0.07, passa: 600 }); nota(140, 0.12, { tipo: 'sine', vol: 0.12, a: 90 }); },
+  interruttore() { nota(2400, 0.03, { tipo: 'square', vol: 0.05 }); },
+  bip() { nota(990, 0.08, { tipo: 'square', vol: 0.05, filtro: 2500 }); nota(1320, 0.08, { tipo: 'square', vol: 0.05, quando: 0.1, filtro: 2500 }); },
+  melodia() { [523, 659, 784, 659, 880, 784].forEach((f, i) => nota(f, 0.2, { tipo: 'triangle', vol: 0.09, quando: i * 0.18 })); },
+  din() { nota(1047, 0.35, { vol: 0.1 }); nota(784, 0.5, { vol: 0.1, quando: 0.18 }); },
   cuore() { nota(520, 0.12, { vol: 0.12, a: 780 }); nota(780, 0.2, { vol: 0.12, quando: 0.1, a: 1040 }); },
 };
 

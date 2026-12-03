@@ -86,7 +86,20 @@ export function crea(ctx) {
   function specchiNormali(normali) { specchi.forEach((s) => disegnaFaccia(s, normali ? 'ritratto' : s.tipo)); }
   // indizio: la foto del laboratorio su un tavolino
   const tavolino = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.7, 20), mat(0xffffff)); tavolino.position.set(3.0, 0.35, -5.4); stanza.add(tavolino);
-  ctx.indizio(3.0, 0.85, -5.4);
+  // arredi: la toletta (l'indizio, la foto, è nel cassetto), cuccia, cesto dei giochi, cappelli...
+  ctx.arreda([
+    { tipo: 'cassettiera', x: -3.6, z: -2.4, indizio: true },
+    { tipo: 'cuscino', x: 3.4, z: -3.0 },
+    { tipo: 'cassa', x: -3.0, z: -5.8, colore: 0xf3d36a },
+    { tipo: 'regalo', x: 2.2, z: -6.9, colore: 0x8b5cf6 },
+    { tipo: 'attaccapanni', x: 3.6, z: -1.4 },
+    { tipo: 'pianta', x: -3.4, z: -0.8 },
+    { tipo: 'pianta', x: -1.4, z: -7.4, colore: 0x8b5cf6 },
+    { tipo: 'pouf', x: 2.6, z: -0.5, colore: 0xf3b6d0 },
+    { tipo: 'libri', x: -2.3, z: -6.9 },
+    { tipo: 'giocattolo', x: 2.4, z: -4.3, colore: 0x2fbf71 },
+    { tipo: 'tappeto', x: 0, z: -3.2, r: 1.2, colore: 0xffe8f0 },
+  ]);
 
   // ---------- AIBI ----------
   const aibi = creaRobot('aibi', { altezza: 1.3 });
@@ -106,7 +119,7 @@ export function crea(ctx) {
     const lista = EMOZIONI.slice(0, quante);
     mescola(lista).forEach((em, i, a) => {
       const m = maschera(em);
-      m.position.set((i - (a.length - 1) / 2) * 0.4, 1.06, MENSOLA_Z); m.rotation.x = -0.25;
+      m.position.set((i - (a.length - 1) / 2) * 0.42, 1.06, MENSOLA_Z); m.rotation.x = -0.25;
       m.userData.casa = m.position.clone();
       m.userData.clic = () => mostra(m);
       m.userData.sopra = (s) => m.scale.setScalar(s ? 1.08 : 1);
@@ -115,11 +128,12 @@ export function crea(ctx) {
   }
   function preparaSfide() {
     const liv = ctx.livello('aibi');
-    const quante = liv >= 3 ? 6 : 5;
+    const quante = EMOZIONI.length; // tutte le maschere sulla mensola: ogni faccia che AIBI fa è tra quelle disponibili
     preparaMaschere(quante);
     const ammesse = EMOZIONI.slice(0, quante).map((e) => e.id);
     const nSituazioni = liv >= 3 ? 3 : liv >= 2 ? 2 : 1;
-    const facce = pescaNuovi('torre-aibi-facce', EMOZIONI.filter((e) => ammesse.includes(e.id)), 4 - nSituazioni, (e) => e.id).map((e) => ({ tipo: 'faccia', emozione: e.id }));
+    const nSfide = liv >= 2 ? 5 : 4;
+    const facce = pescaNuovi('torre-aibi-facce', EMOZIONI.filter((e) => ammesse.includes(e.id)), nSfide - nSituazioni, (e) => e.id).map((e) => ({ tipo: 'faccia', emozione: e.id }));
     const sit = pescaNuovi('torre-aibi-sit', SITUAZIONI.filter((s) => ammesse.includes(s.emozione)), nSituazioni, (s) => s.id).map((s) => ({ tipo: 'situazione', emozione: s.emozione, testo: s.testo }));
     sfide = [...facce, ...sit];
   }
@@ -129,9 +143,11 @@ export function crea(ctx) {
     aibi.setTilt(0);
     if (s.tipo === 'faccia') {
       aibi.espressione(s.emozione);
+      // dal livello 3 la faccia si vede solo per qualche secondo: bisogna ricordarla
+      if (ctx.livello('aibi') >= 3) setTimeout(() => { if (sfide[round] === s && !inScansione) aibi.espressione('normal'); }, 3500);
       aibi.dici(round === 0 ? 'Mi... mi sento così. Mostratemi la stessa faccia!' : 'E ora? Come mi sento?', 3.5);
     } else {
-      aibi.espressione('confused');
+      aibi.espressione('normal'); // faccia neutra: l'emozione va capita dalla storia
       aibi.dici(s.testo + ' Come mi sento?', 5);
     }
   }
@@ -238,6 +254,7 @@ export function crea(ctx) {
   }
 
   return {
+    strumento: () => mensola,
     nome: 'aibi',
     entra() {
       if (ctx.superato) { calmo(); return; }
