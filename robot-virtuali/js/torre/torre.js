@@ -241,10 +241,12 @@ export class Torre {
     const da = this.gruppo.position.y, a = this.yDi(k);
     const piani = Math.abs(k - this.attuale);
     if (!piani) return;
-    for (const p of this.piani) p.gruppo.visible = true;
     await animate(Math.min(6, durataPerPiano * piani), (t) => {
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       this.gruppo.position.y = da + (a - da) * e;
+      // durante la corsa si disegnano solo i piani vicini alla cabina (meno lavoro per il visore)
+      const qui = -this.gruppo.position.y / ALTEZZA_PIANO;
+      this.piani.forEach((p, i) => (p.gruppo.visible = Math.abs(i - qui) <= 1.2));
     });
     this.attuale = k;
     this.mostraPiani(k);

@@ -53,10 +53,15 @@ export class Trasmissione {
       conn.on('close', () => { this.spettatori.delete(conn.peer); this.imposta(this.spettatori.size ? 'collegata' : 'attiva'); });
     });
     this.peer.on('disconnected', () => this.peer && !this.peer.destroyed && this.peer.reconnect());
+    this.peer.on('error', (e) => console.warn('[spettatore]', e.type)); // errori di rete: si riprova da soli
+    // battito: ogni 2 secondi un "ci sono" allo spettatore (se non arriva, lo spettatore si ricollega)
+    clearInterval(this.battito);
+    this.battito = setInterval(() => { for (const { conn } of this.spettatori.values()) if (conn.open) try { conn.send({ ping: Date.now() }); } catch { /* niente */ } }, 2000);
     this.imposta('attiva');
     return this.codice;
   }
   ferma() {
+    clearInterval(this.battito);
     if (this.peer) this.peer.destroy();
     this.peer = null; this.codice = null; this.spettatori.clear(); this.imposta('spenta');
   }

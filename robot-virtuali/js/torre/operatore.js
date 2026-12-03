@@ -38,6 +38,15 @@ export function preparaOperatore(el, piani) {
     cn.onchange = () => { imp.narrazione = cn.checked; salvaImpostazioni(imp); };
     fs.append(narr);
     scheda.append(fs);
+    // diagnostica: fluidità e problemi tecnici di questa sessione (per capire cosa non va nel visore)
+    const dg = window.__diagnostica;
+    if (dg) {
+      scheda.append(crea('h3', 'Diagnostica'));
+      scheda.append(crea('p', `Fluidità: ${dg.fps || '–'} immagini al secondo (nel visore servono almeno 72). Problemi annotati: ${dg.errori.length}.`, { className: 'nota' }));
+      const ul = crea('ul');
+      for (const e of dg.errori.slice().reverse()) ul.append(crea('li', `${e.quando} · ${e.piano} · ${e.modalita} · ${e.msg}`));
+      if (dg.errori.length) scheda.append(ul);
+    }
     // sessioni (le più recenti in alto)
     const lista = sessioni().slice().reverse();
     scheda.append(crea('h3', `Sessioni (${lista.length})`));

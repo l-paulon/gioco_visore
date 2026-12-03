@@ -52,7 +52,8 @@ export function crea(ctx) {
     ctx.registra(ricordi);
   }
   // riepilogo e pulsanti
-  const centro = new THREE.Group(); centro.position.set(0, 0, -1.6); stanza.add(centro);
+  // il riepilogo sta in alto e lontano (prima era a un metro dalla faccia: copriva tutto e "rubava" i clic)
+  const centro = new THREE.Group(); centro.position.set(0, 0, -5.6); stanza.add(centro);
   function costruisciRiepilogo() {
     centro.clear();
     const s = ctx.stato();
@@ -60,7 +61,7 @@ export function crea(ctx) {
     const fatti = PIANI.filter((x) => s.piani[x.id]).length;
     const ind = INDIZI.filter((i) => haIndizio(i.id)).length;
     const pan = pannello({ titolo: `🏆 ${fatti} piani su ${PIANI.length} · ⭐ ${stelle} · 📜 ${ind}/${INDIZI.length}`, testo: ind < INDIZI.length ? 'Toccate un ricordo per riascoltarlo. Mancano alcuni indizi della trama: chissà cosa succede se li trovate tutti...' : 'Toccate un ricordo per riascoltarlo. Avete tutti gli indizi: cercate la botola viola!', larghezza: 1.05, colore: COLORI.giallo, dim: 0.8 });
-    pan.position.y = 1.75; centro.add(pan);
+    pan.position.y = 2.7; pan.scale.setScalar(1.5); centro.add(pan);
     ctx.registra(centro);
   }
 
@@ -107,7 +108,7 @@ export function crea(ctx) {
     const fred = p.fred;
     if (fred) {
       await fred.pronto;
-      stanza.add(fred.gruppo); fred.gruppo.position.set(1.7, 9, -3.6);
+      stanza.add(fred.gruppo); fred.gruppo.position.set(2.3, 9, -4.4);
       fred.fai('vola', '');
       await animate(3.5, (t) => { fred.gruppo.position.y = 9 * (1 - t) * (1 - t); fred.gruppo.rotation.y += 0.04; });
       fred.gruppo.position.y = 0; fred.guarda(ctx.camera.getWorldPosition(new THREE.Vector3()));
@@ -117,7 +118,7 @@ export function crea(ctx) {
       const r = p[id]; if (!r) continue;
       stanza.add(r.gruppo); r.gruppo.position.set(x, 0, z); r.guarda(ctx.camera.getWorldPosition(new THREE.Vector3()));
     }
-    confetti(stanza, v3(0, 2.6, -2.6), 200, 2); sfx.vittoria();
+    confetti(stanza, v3(0, 2.6, -2.6), ctx.comandi.modalita === 'pc' ? 200 : 60, 2); sfx.vittoria(); // nel visore meno coriandoli (fluidità)
     for (const [chi, testo] of FINALE) { p[chi] && p[chi].dici(testo, 5); await wait(Math.max(3.5, testo.length * 0.07)); }
     veri.forEach((r) => r.balla(6));
     p.fred && p.fred.fai('danza', ''); p.tintan && p.tintan.fai('amico', '');
@@ -127,7 +128,7 @@ export function crea(ctx) {
 
   return {
     nome: 'tetto',
-    async inizia() { await ctx.posiziona(0, -0.6, 0, { pitchPC: -0.2 }); },
+    async inizia() { await ctx.posiziona(0, -0.6, 0, { pitchPC: -0.2 }); ctx.fermo(false); },
     entra() {
       costruisciRicordi(); costruisciRiepilogo();
       segreto.visible = tuttiGliIndizi();

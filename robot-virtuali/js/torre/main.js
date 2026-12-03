@@ -408,6 +408,7 @@ function entraNelPiano() {
 const polso = new THREE.Group(); polso.visible = false; scena.add(polso);
 function mostraPolso(on = !polso.visible) {
   if (on) {
+    aggiornaBraccialetto();
     const occhi = camera.getWorldPosition(new THREE.Vector3());
     const q = camera.getWorldQuaternion(new THREE.Quaternion());
     const avanti = new THREE.Vector3(0, 0, -1).applyQuaternion(q); avanti.y = 0; avanti.normalize();
@@ -430,7 +431,8 @@ function aggiornaBraccialetto() {
     i.textContent = `📜 ${s.indizi.length}/${INDIZI.length}`; i.title = 'Indizi della trama trovati'; el.append(i);
   }
   polso.clear();
-  const testo = Object.entries(MODULI_PREMIO).map(([id, m]) => (s.moduli.includes(id) ? '● ' : '○ ') + m.nome).join('\n') + `\n📜 Indizi ${s.indizi.length}/${INDIZI.length}`;
+  const dg = window.__diagnostica;
+  const testo = Object.entries(MODULI_PREMIO).map(([id, m]) => (s.moduli.includes(id) ? '● ' : '○ ') + m.nome).join('\n') + `\n📜 Indizi ${s.indizi.length}/${INDIZI.length}` + (dg ? `\n⚙ ${dg.fps} fps · problemi: ${dg.errori.length}` : '');
   const p = pannello({ titolo: 'Braccialetto', testo, larghezza: 0.42, colore: '#8b5cf6', dim: 0.9 });
   p.rotation.x = -0.35; polso.add(p);
   const y0 = -p.userData.altezza / 2 - 0.07;
@@ -591,32 +593,53 @@ function controllaCabina(now) {
     if (comandi.modalita === 'pc') comandi.giraVerso(Math.atan2(-0.56, 0.42)); // sul PC lo sguardo va sulla pulsantiera
   } else torre.display(NOMI_CORTI[pianoAttuale].toUpperCase());
 }
+// ---------- STABILITÀ: un errore in una parte non deve bloccare tutto il gioco ----------
+// Ogni pezzo del ciclo gira "protetto": se si rompe, l'errore viene annotato (area operatore → Diagnostica)
+// e il resto continua. Se un pezzo si rompe di continuo, viene messo da parte.
+const diagnostica = { errori: [], conteggi: {}, spenti: new Set(), fps: 0 };
+function annota(chi, e) {
+  const msg = `${chi}: ${(e && e.message) || e}`;
+  diagnostica.conteggi[chi] = (diagnostica.conteggi[chi] || 0) + 1;
+  if (!diagnostica.errori.some((x) => x.msg === msg)) {
+    diagnostica.errori.push({ msg, quando: new Date().toLocaleTimeString(), piano: NOMI_PIANI[pianoAttuale], modalita: comandi.modalita });
+    if (diagnostica.errori.length > 30) diagnostica.errori.shift();
+    console.error('[torre]', msg, e);
+  }
+  if (diagnostica.conteggi[chi] > 120) diagnostica.spenti.add(chi);
+}
+function protetto(chi, fn) { if (diagnostica.spenti.has(chi)) return; try { fn(); } catch (e) { annota(chi, e); } }
+addEventListener('error', (e) => annota('pagina', e.error || e.message));
+addEventListener('unhandledrejection', (e) => annota('promessa', e.reason));
+window.__diagnostica = diagnostica;
+
 function passo(dt, now) {
-  updateTweens(dt); updateEffects(dt);
-  comandi.update(dt);
-  torre.update(dt, now);
-  for (const r of Object.values(personaggi)) r.update(dt, now);
+  protetto('animazioni', () => { updateTweens(dt); updateEffects(dt); });
+  protetto('comandi', () => comandi.update(dt));
+  protetto('torre', () => torre.update(dt, now));
+  for (const [nome, r] of Object.entries(personaggi)) protetto('robot ' + nome, () => r.update(dt, now));
   // si aggiornano solo il piano attuale e quelli accanto
-  for (let k = Math.max(1, pianoAttuale - 1); k <= Math.min(piani.length - 1, pianoAttuale + 1); k++) piani[k].gioco.update(dt, now);
-  for (let i = scritte.length - 1; i >= 0; i--) if (scritte[i].userData.anima(dt)) scritte.splice(i, 1);
+  for (let k = Math.max(1, pianoAttuale - 1); k <= Math.min(piani.length - 1, pianoAttuale + 1); k++) protetto('piano ' + piani[k].id, () => piani[k].gioco.update(dt, now));
+  protetto('scritte', () => { for (let i = scritte.length - 1; i >= 0; i--) if (scritte[i].userData.anima(dt)) scritte.splice(i, 1); });
   if (timerRadio > 0) { timerRadio -= dt; if (timerRadio <= 0) radioPannello.clear(); }
-  regia.update(dt);
-  filmato.update(dt);
-  controllaCabina(now);
+  protetto('regia', () => regia.update(dt));
+  protetto('filmato', () => filmato.update(dt));
+  protetto('ascensore', () => controllaCabina(now));
   // Sonar di EMO: i segnali sopra le cose da toccare
   const sonar = haModulo('sonar');
   for (const m of segnalati) { m.visible = sonar; if (sonar) { m.position.y = m.userData.h + Math.sin(now * 3) * 0.04; m.rotation.x = Math.PI / 2; m.material.opacity = 0.5 + Math.sin(now * 5) * 0.4; } }
   for (const g of indizi) if (g.visible) g.userData.anima(now);
-  for (const k of [pianoAttuale - 1, pianoAttuale, pianoAttuale + 1]) if (arrediPiani[k]) arrediPiani[k].update(dt, now);
+  for (const k of [pianoAttuale - 1, pianoAttuale, pianoAttuale + 1]) if (arrediPiani[k]) protetto('arredi ' + k, () => arrediPiani[k].update(dt, now));
   if (timerSott > 0) { timerSott -= dt; if (timerSott <= 0) dom('sottotitoli').hidden = true; }
 }
+let fpsT = 0, fpsN = 0;
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(0.05, orologio.getDelta()), now = performance.now() / 1000;
+  const dtVero = orologio.getDelta(), dt = Math.min(0.05, dtVero), now = performance.now() / 1000;
+  fpsT += dtVero; fpsN++; if (fpsT > 1) { diagnostica.fps = Math.round(fpsN / fpsT); fpsT = 0; fpsN = 0; }
   passo(dt, now);
   // modalità evento: dopo 3 minuti senza toccare niente si ricomincia da capo per il visitatore dopo
   if (evento && inGioco && !inViaggio && performance.now() - comandi.ultimoInput > 180000) { comandi.ultimoInput = performance.now(); avvia('nuova'); }
-  renderer.render(scena, filmato.cameraAttiva || camera);
-  trasmissione.dopoIlRender(dt);
+  try { renderer.render(scena, filmato.cameraAttiva || camera); } catch (e) { annota('disegno', e); }
+  protetto('spettatore', () => trasmissione.dopoIlRender(dt));
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 

@@ -56,11 +56,12 @@
     const PREFISSO = 'torre-dei-robot-';
     const $ = (id) => document.getElementById(id);
     const stato = (t) => ($('stato').textContent = t);
-    let peer = null, timerSott = null;
+    let peer = null, timerSott = null, ultimoSegnale = 0, codiceAttivo = null, inRiprova = false;
 
     async function collega() {
       const codice = $('codice').value.replace(/\D/g, '');
       if (codice.length !== 4) return stato('Il codice ha 4 cifre.');
+      codiceAttivo = codice; ultimoSegnale = Date.now();
       stato('Collegamento in corso…');
       try {
         const { Peer } = await import('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm');
@@ -70,20 +71,29 @@
         peer.on('open', () => {
           const conn = peer.connect(PREFISSO + codice, { reliable: true });
           conn.on('open', () => stato('Collegato! Aspetto il video…'));
-          conn.on('data', mostraDati);
-          conn.on('close', () => { stato('La trasmissione si è interrotta.'); $('entra').hidden = false; $('sopra').hidden = true; });
+          conn.on('data', (d) => { ultimoSegnale = Date.now(); mostraDati(d); });
+          conn.on('close', () => segnalePerso());
         });
         // il gioco ci chiama col video
         peer.on('call', (chiamata) => {
           chiamata.answer();
           chiamata.on('stream', (s) => {
             $('video').srcObject = s; $('video').play().catch(() => {});
-            $('entra').hidden = true; $('sopra').hidden = false;
+            $('entra').hidden = true; $('sopra').hidden = false; ultimoSegnale = Date.now();
+            s.getVideoTracks().forEach((tr) => (tr.onended = segnalePerso));
             history.replaceState(null, '', '?codice=' + codice);
           });
         });
       } catch (e) { stato('Non riesco a caricare il collegamento: serve internet.'); }
     }
+    // se il segnale si perde (rete, visore che si mette in pausa...) si riprova da soli ogni pochi secondi
+    function segnalePerso() {
+      if (inRiprova || !codiceAttivo) return;
+      inRiprova = true;
+      $('piano').textContent = '⏳ Segnale perso: riprovo…';
+      setTimeout(() => { inRiprova = false; ultimoSegnale = Date.now(); collega(); }, 3000);
+    }
+    setInterval(() => { if (codiceAttivo && Date.now() - ultimoSegnale > 8000) segnalePerso(); }, 2000);
     function mostraDati(d) {
       if (d.piano) $('piano').textContent = d.piano;
       if (d.sottotitolo) {
