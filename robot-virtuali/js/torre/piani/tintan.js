@@ -82,7 +82,10 @@ export function crea(ctx) {
   cubo.position.y = 0.2; const freccia = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 12), mat(0x1d2433)); freccia.rotation.x = Math.PI / 2; freccia.position.set(0, 0.2, 0.2);
   pacchetto.gruppo.add(cubo, freccia);
   // occhi sul lato davanti: si capisce subito dove "guarda" il pacchetto (e quindi dove va con ⬆ Avanti)
-  for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.01), new THREE.MeshBasicMaterial({ color: 0x1d2433 })); o.position.set(s * 0.06, 0.25, 0.141); pacchetto.gruppo.add(o); }
+  for (const s of [-1, 1]) {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.01), new THREE.MeshBasicMaterial({ color: 0xffffff })); o.position.set(s * 0.065, 0.25, 0.142); pacchetto.gruppo.add(o);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.05, 0.01), new THREE.MeshBasicMaterial({ color: 0x1d2433 })); p.position.set(s * 0.065, 0.24, 0.148); pacchetto.gruppo.add(p);
+  }
 
   // ---------- Tintan ----------
   const tintan = ctx.personaggi.tintan;

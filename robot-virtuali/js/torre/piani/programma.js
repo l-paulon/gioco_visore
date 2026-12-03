@@ -32,15 +32,17 @@ export class GrigliaPavimento {
     this.attore = attore;
     if (attore) {
       this.g.add(attore.gruppo); this.rimetti();
-      // freccia luminosa sul pavimento davanti al robot: gira con lui e mostra dove andrà con "⬆ Avanti"
+      // freccia luminosa sopra il robot: gira con lui e mostra dove andrà con "⬆ Avanti"
       if (!attore.gruppo.userData.frecciaDir) {
-        const f = new THREE.Shape(); const c = this.cella;
-        f.moveTo(0, c * 0.62); f.lineTo(-c * 0.2, c * 0.38); f.lineTo(-c * 0.08, c * 0.38); f.lineTo(-c * 0.08, c * 0.22); f.lineTo(c * 0.08, c * 0.22); f.lineTo(c * 0.08, c * 0.38); f.lineTo(c * 0.2, c * 0.38); f.closePath();
-        const m = new THREE.Mesh(new THREE.ShapeGeometry(f), new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.9, depthWrite: false }));
-        // la forma punta verso +y: distesa sul pavimento punta verso +z (il "davanti" del robot)
-        m.rotation.set(-Math.PI / 2, 0, Math.PI); m.position.y = 0.02; m.userData.ignora = true;
+        // freccia fatta di due pezzi semplici (asta + punta), distesa sul pavimento verso +z (il "davanti")
+        const c = this.cella, verde = new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.9 });
+        // sta SOPRA il robot (a terra restava nascosta dietro di lui): si vede da qualunque punto
+        const alto = new THREE.Box3().setFromObject(attore.gruppo).max.y - attore.gruppo.position.y - this.g.position.y;
+        const m = new THREE.Group(); m.position.y = Math.max(0.2, alto) + 0.1; m.userData.ignora = true;
+        const asta = new THREE.Mesh(new THREE.BoxGeometry(c * 0.18, 0.02, c * 0.4), verde); asta.position.z = c * 0.15; m.add(asta);
+        const punta = new THREE.Mesh(new THREE.ConeGeometry(c * 0.32, c * 0.32, 3), verde); punta.rotation.x = Math.PI / 2; punta.scale.z = 0.08; punta.position.z = c * 0.45; m.add(punta);
         const griglia = this.g;
-        m.onBeforeRender = () => (m.material.opacity = attore.gruppo.parent === griglia ? 0.9 : 0); // solo mentre è sulla griglia
+        asta.onBeforeRender = () => (verde.opacity = attore.gruppo.parent === griglia ? 0.9 : 0); // solo mentre è sulla griglia
         attore.gruppo.add(m); attore.gruppo.userData.frecciaDir = m;
       }
       attore.gruppo.userData.frecciaDir.visible = true;

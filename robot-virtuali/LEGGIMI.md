@@ -71,6 +71,20 @@ per il visitatore successivo.
 Le basi scientifiche (funzioni esecutive, go/no-go, ritmo, riconoscimento delle emozioni, Corsi) e le regole di
 design per la VR sono nel documento "La torre dei robot – basi scientifiche e scelte di design".
 
+## Arredi, ascensore, spettatore
+
+- **Arredi** (`js/torre/arredi.js`): ogni piano passa una lista di oggetti (`ctx.arreda([...])`). Gli arredi
+  reagiscono al tocco; i contenitori (casse, scatole, cassetti, cespugli...) si aprono e dentro c'è una sorpresa
+  oppure l'indizio della trama di quel piano (il contenitore giusto ogni tanto luccica).
+- **Ascensore**: entrando in cabina la pulsantiera si illumina e si sceglie il piano.
+- **Racconto e zoom**: all'ingresso di ogni piano Galaxine racconta cosa è successo al robot e una finestra
+  zoom mostra da vicino la cosa da usare (testi in `NARRAZIONE` di `testi.js`; si spegne dall'area operatore).
+- **Visore**: si cammina con la levetta sinistra, si gira con la destra; il braccialetto si apre col tasto
+  laterale ed è un pannello fermo nel mondo. Nel visore niente ombre e niente luci in più: conta la fluidità.
+- **Spettatore** (`spettatore.html`, `js/motore/trasmissione.js`): dal menu "Mostra il gioco su un altro
+  schermo" si ottiene un codice di 4 cifre; su un altro schermo si apre spettatore.html e si scrive il codice.
+  Il video va diretto dal visore allo schermo (WebRTC); i due si trovano tramite il server pubblico di PeerJS.
+
 ## Struttura del codice
 
 ```
@@ -87,7 +101,8 @@ js/robot/
   laboratorio.js           carica i robot delle pagine del laboratorio
 js/torre/
   testi.js                 TUTTI I TESTI della torre (da cambiare per altre occasioni)
-  filmato.js regia.js      filmato iniziale; dissolvenze, punti di vista, cartelli
+  filmato.js regia.js      filmato iniziale; dissolvenze, punti di vista, cartelli, finestra zoom
+  arredi.js                arredi e contenitori delle stanze (con gli indizi nascosti)
   operatore.js             area operatore (impostazioni, sessioni, CSV)
   torre.js                 l'edificio, l'ascensore, il paesaggio
   main.js                  storia, ascensore, modalità, menu
