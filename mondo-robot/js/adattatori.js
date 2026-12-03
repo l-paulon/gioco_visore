@@ -117,26 +117,39 @@ class Amico extends Personaggio {
 // ---------- 2. i robot del Laboratorio (robot-vr/lab/*.html), anche quelli nuovi ----------
 // Si legge la pagina del laboratorio, si prende il suo codice e si costruisce la classe del robot,
 // senza aprire la pagina e senza modificarla.
-let coda = Promise.resolve();
-async function caricaClasseLaboratorio(file, modulo) {
-  if (modulo) {
-    // versione già pronta (serve dove i moduli "blob:" sono bloccati, per esempio negli artifact)
+// I file si caricano tutti insieme (in parallelo): ognuno si registra con un nome diverso.
+let coda = Promise.resolve(), contatore = 0;
+const cache = new Map();
+function caricaClasseLaboratorio(file, modulo) {
+  const chiave = modulo || file;
+  if (!cache.has(chiave)) cache.set(chiave, modulo ? caricaModulo(modulo) : caricaPagina(file));
+  return cache.get(chiave);
+}
+function caricaModulo(modulo) {
+  // versione già pronta (serve dove i moduli "blob:" sono bloccati, per esempio negli artifact): uno alla volta
+  const lavoro = coda.then(async () => {
     const risultato = new Promise((res) => (globalThis.__registraRobot = (Classe, opzioni) => res({ Classe, opzioni })));
     await import(new URL(modulo, document.baseURI).href);
     return risultato;
-  }
+  });
+  coda = lavoro.catch(() => {});
+  return lavoro;
+}
+async function caricaPagina(file) {
   const url = new URL(file, document.baseURI).href;
-  const html = await (await fetch(url)).text();
+  const risposta = await fetch(url);
+  if (!risposta.ok) throw new Error('File non trovato: ' + file);
+  const html = await risposta.text();
   const m = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   if (!m) throw new Error('Nel file ' + file + ' non trovo il codice del robot');
-  let codice = m[1]
-    .replace(/from\s+['"]\.\/([^'"]+)['"]/g, (s, p) => `from '${new URL(p, url).href}'`)
-    .replace(/^startLab\(/m, 'globalThis.__registraRobot(');
   // il robot del laboratorio si registra con startLab(Classe, opzioni): qui lo intercettiamo
-  const risultato = new Promise((res) => (globalThis.__registraRobot = (Classe, opzioni) => res({ Classe, opzioni })));
+  const gancio = '__registraRobot' + ++contatore;
+  const codice = m[1]
+    .replace(/from\s+['"]\.\/([^'"]+)['"]/g, (s, p) => `from '${new URL(p, url).href}'`)
+    .replace(/^startLab\(/m, `globalThis.${gancio}(`);
+  const risultato = new Promise((res) => (globalThis[gancio] = (Classe, opzioni) => res({ Classe, opzioni })));
   const blob = URL.createObjectURL(new Blob([codice], { type: 'text/javascript' }));
-  await import(blob);
-  URL.revokeObjectURL(blob);
+  try { await import(blob); } finally { URL.revokeObjectURL(blob); }
   return risultato;
 }
 
@@ -147,9 +160,7 @@ class Laboratorio extends Personaggio {
     this.contenitore = new THREE.Group();
     this.gruppo.add(this.contenitore);
     this.scena = scena;
-    const lavoro = coda.then(() => caricaClasseLaboratorio(voce.file, voce.modulo));
-    coda = lavoro.catch(() => {});
-    this.pronto = lavoro.then(({ Classe }) => {
+    this.pronto = caricaClasseLaboratorio(voce.file, voce.modulo).then(({ Classe }) => {
       const base = new THREE.Group();
       this.contenitore.add(base);
       // "lab" finto: alcuni robot (Galaxine) usano la scena e la posizione di chi guarda

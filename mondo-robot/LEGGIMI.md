@@ -15,7 +15,8 @@ parla, balla, salta o fa le sue azioni.
 Fred (l'eroe) e Tintan (il cattivo) li ha inventati e disegnati un bambino della classe.
 Nella piazza ci sono tre pulsanti (in VR davanti a te, sul PC anche nella barra in alto):
 
-1. **▶ La storia** – Tintan arriva, fa un dispetto e mette muri dappertutto; EMO e Loona sono tristi; Fred chiede aiuto.
+1. **🏝️ Avventura** – apre `avventura.html`: l'isola da esplorare con le missioni e la Sala dei ricordi
+   (vedi `AVVENTURA-LEGGIMI.md`). La piazza resta la “lobby” con i personaggi in 3D.
 2. **🚀 Missione** – apre `missione.html`: il gioco "I tre amici robot" con 5 livelli nuovi a tema Tintan
    (`js/livelli-missione.js`). Il gioco originale NON viene modificato: un'import map sostituisce solo il file dei
    livelli, e i progressi si salvano a parte. Le soluzioni dei livelli sono state verificate con una simulazione.

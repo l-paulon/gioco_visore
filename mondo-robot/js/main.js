@@ -37,6 +37,7 @@ scena.add(new THREE.HemisphereLight(0xffffff, 0xbfd6a8, 1.6));
 const sole = new THREE.DirectionalLight(0xffffff, 1.6);
 sole.position.set(3, 6, 2); sole.castShadow = true;
 sole.shadow.mapSize.set(1024, 1024);
+sole.shadow.bias = -0.0005; sole.shadow.normalBias = 0.02; // niente righe sulle superfici (shadow acne)
 Object.assign(sole.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
 scena.add(sole);
 
@@ -80,7 +81,7 @@ PERSONAGGI.forEach((voce, i) => {
   const piedistallo = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.5, 32), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }));
   piedistallo.position.y = 0.25; piedistallo.castShadow = piedistallo.receiveShadow = true;
   const anello = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.06, 32), new THREE.MeshStandardMaterial({ color: colore }));
-  anello.position.y = 0.47;
+  anello.position.y = 0.48; // un filo sopra il piedistallo: niente righe sul piano
   posto.add(piedistallo, anello);
 
   let p;
@@ -100,13 +101,14 @@ PERSONAGGI.forEach((voce, i) => {
 
 // ---------- i tre pulsanti della storia (davanti a chi gioca, all'altezza delle mani) ----------
 const AZIONI = {
-  storia: () => inizioStoria(posti),
+  storia: () => { location.href = 'avventura.html'; }, // la storia ora è un mondo da esplorare
+  prologo: () => inizioStoria(posti),
   missione: () => { location.href = 'missione.html'; },
   festa: () => festaFinale(posti),
 };
 preparaStoria({ scena, emi, sole, prato, piazza });
 const pulsanti = [];
-[['storia', '▶ La storia', '#8b5cf6'], ['missione', '🚀 Missione', '#ff7a3d'], ['festa', '🎉 Festa finale', '#2fbf71']].forEach(([id, testo, colore], i) => {
+[['storia', '🏝️ Avventura', '#8b5cf6'], ['missione', '🚀 Missione', '#ff7a3d'], ['festa', '🎉 Festa finale', '#2fbf71']].forEach(([id, testo, colore], i) => {
   const b = pannello(testo, { w: 700, h: 200, size: 84, colore });
   b.scale.setScalar(0.75);
   b.position.set((i - 1) * 0.58, 0.8, -0.7);
