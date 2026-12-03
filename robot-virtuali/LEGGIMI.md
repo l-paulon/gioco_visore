@@ -45,6 +45,32 @@ per il visitatore successivo.
 - **Realtà mista**: muri e paesaggio spariscono, e robot e oggetti del piano compaiono nella stanza vera.
   Serve uno spazio libero di circa 4 × 4 metri davanti a chi gioca.
 
+## Novità: filmato, regia, premi, area operatore
+
+- **Filmato iniziale** (`js/torre/filmato.js`): un fulmine colpisce l'antenna, i piani si guastano uno a uno e
+  Galaxine chiede aiuto. Sul PC lo si vede a tutto schermo; nel visore va su uno schermo nell'atrio (niente
+  movimenti di camera forzati). Si può saltare, e si può spegnere dall'area operatore.
+- **Regia** (`js/torre/regia.js`): a ogni cambio di scena c'è una dissolvenza al nero e chi gioca viene messo nel
+  punto di vista giusto (a mezzo metro o più dalle cose, i comandi a portata di mano). Il cartello con il nome
+  del piano compare all'ingresso.
+- **Ascensore** con porte, display e una sola pulsantiera di fianco a chi gioca. Ogni piano guarito si illumina
+  anche da fuori.
+- **Moduli** (premi che servono davvero): Sonar (da EMO, fa brillare ciò che si può toccare), Fiuto (da Loona,
+  mostra in anticipo il percorso delle carte), Scanner (da AIBI, mostra cosa prova Tintan).
+- **Oggetti vivi**: ogni stanza cambia quando il boss guarisce (la palla da discoteca, i fiori e le farfalle-drone,
+  gli specchi di AIBI, i monitor di Tintan).
+- **5 indizi nascosti** (uno per piano più l'atrio): raccogliendoli tutti, sul tetto si apre una botola segreta
+  con il diario di Tintan e un gioco bonus.
+- **Area operatore** (link nel menu, `js/torre/operatore.js`): livello iniziale per piano, aiuti automatici dopo
+  N errori, filmato sì/no, elenco delle sessioni ed esportazione in CSV. I dati restano solo nel browser
+  (`js/motore/registro.js`). La difficoltà si adatta da sola: sale con 2–3 stelle, scende con 1.
+- **Azioni permesse** (`AZIONI_PERMESSE` in `js/config.js`): dei robot del laboratorio si usano solo le azioni
+  adatte ai bambini (niente "chiamo la mamma" o "scansiono il volto"). Le pagine originali dei colleghi non
+  sono state toccate.
+
+Le basi scientifiche (funzioni esecutive, go/no-go, ritmo, riconoscimento delle emozioni, Corsi) e le regole di
+design per la VR sono nel documento "La torre dei robot – basi scientifiche e scelte di design".
+
 ## Struttura del codice
 
 ```
@@ -54,12 +80,15 @@ js/motore/                 riusabile da qualsiasi gioco futuro
   comandi.js               mouse, tastiera, controller, mani, teletrasporto
   ui3d.js                  pannelli, pulsanti, fumetti 3D
   suoni.js                 versi dei robot, effetti, ritmi, musica (tutto sintetizzato)
+  registro.js              misure delle sessioni (tempi di reazione, errori, livello)
   salvataggio.js casuale.js griglia.js   progressi, pesca senza ripetere, percorsi generati e verificati
 js/robot/
   simulato.js              EMO, Loona, AIBI con umore (tilt), sensori e reazioni
   laboratorio.js           carica i robot delle pagine del laboratorio
 js/torre/
   testi.js                 TUTTI I TESTI della torre (da cambiare per altre occasioni)
+  filmato.js regia.js      filmato iniziale; dissolvenze, punti di vista, cartelli
+  operatore.js             area operatore (impostazioni, sessioni, CSV)
   torre.js                 l'edificio, l'ascensore, il paesaggio
   main.js                  storia, ascensore, modalità, menu
   piani/emo.js loona.js aibi.js tintan.js tetto.js   un file per piano

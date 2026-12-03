@@ -136,7 +136,19 @@ export class Torre {
       const montante = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.75, 0.22), mat(0xd9d2c4)); montante.position.set(largo / 2, 1.725, 0); lato.add(montante);
     }
     const arredi = new THREE.Group(); g.add(arredi); // qui ogni piano mette le sue cose
-    return { k, gruppo: g, pavimento, muri, arredi, tetto };
+    // fascia luminosa vista da fuori (si vede dal filmato e racconta lo stato del piano)
+    let fascia = null;
+    if (!tetto) {
+      fascia = new THREE.Mesh(new THREE.CylinderGeometry(RAGGIO + 0.16, RAGGIO + 0.16, 1.7, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.55, side: THREE.FrontSide, depthWrite: false }));
+      fascia.position.set(CENTRO.x, 1.725, CENTRO.z); fascia.userData.stato = 'acceso'; g.add(fascia);
+    } else {
+      // antenna sul tetto (da qui parte il glitch)
+      const asta = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 4, 8), mat(0xcfd6e4, { metalness: 0.6 })); asta.position.set(2.6, 2, -6.4); g.add(asta);
+      const piatto = new THREE.Mesh(new THREE.SphereGeometry(0.7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 3), mat(0xe8ecf4, { metalness: 0.5, side: THREE.DoubleSide }));
+      piatto.position.set(2.6, 3.6, -6.4); piatto.rotation.x = -0.9; g.add(piatto);
+      this.punta = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3045 })); this.punta.position.set(2.6, 4.1, -6.4); g.add(this.punta);
+    }
+    return { k, gruppo: g, pavimento, muri, arredi, tetto, fascia };
   }
 
   creaPozzo(nPiani) {
@@ -152,21 +164,70 @@ export class Torre {
     }
   }
 
-  // la pedana dell'ascensore resta ferma con chi gioca (è nella scena, non nella torre)
+  // LA CABINA DELL'ASCENSORE: resta ferma con chi gioca (è nella scena, non nella torre).
+  // Vetro dietro, porte davanti che si aprono sul piano, display sopra le porte, pulsantiera a destra a portata di mano.
   creaAscensore() {
-    this.ascensore = new THREE.Group(); this.scena.add(this.ascensore);
-    const pedana = new THREE.Mesh(new THREE.CylinderGeometry(BUCO - 0.08, BUCO - 0.08, 0.06, 40), mat(0x3d4560, { metalness: 0.4, roughness: 0.4 }));
-    pedana.position.y = -0.03; pedana.receiveShadow = true; this.ascensore.add(pedana);
-    const bordo = new THREE.Mesh(new THREE.TorusGeometry(BUCO - 0.1, 0.025, 8, 48), new THREE.MeshBasicMaterial({ color: 0x7df9ff }));
-    bordo.rotation.x = Math.PI / 2; bordo.position.y = 0.01; this.ascensore.add(bordo);
+    const c = (this.ascensore = new THREE.Group()); this.scena.add(c);
+    const R = BUCO - 0.04, H = 2.35;
+    const metallo = mat(0x3d4560, { metalness: 0.5, roughness: 0.35 });
+    const pedana = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.06, 40), metallo);
+    pedana.position.y = -0.03; pedana.receiveShadow = true; c.add(pedana);
+    const bordo = new THREE.Mesh(new THREE.TorusGeometry(R - 0.06, 0.02, 8, 48), new THREE.MeshBasicMaterial({ color: 0x7df9ff }));
+    bordo.rotation.x = Math.PI / 2; bordo.position.y = 0.01; c.add(bordo);
     this.lucePedana = bordo.material;
-    // colonnina con la pulsantiera (la riempie main.js)
+    // vetro sul retro (lascia aperto il davanti, verso la stanza)
+    const vetro = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 40, 1, true, Math.PI + 1.0, Math.PI * 2 - 2.0),
+      new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.2, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }));
+    vetro.position.y = H / 2; c.add(vetro);
+    for (const y of [0.02, H]) { const a = new THREE.Mesh(new THREE.TorusGeometry(R, 0.03, 8, 48), metallo); a.rotation.x = Math.PI / 2; a.position.y = y; c.add(a); }
+    const tetto = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshBasicMaterial({ color: 0xfff6e0 }));
+    tetto.rotation.x = Math.PI / 2; tetto.position.y = H; c.add(tetto);
+    // stipiti e architrave
+    const xs = Math.sin(1.0) * R, zs = -Math.cos(1.0) * R;
+    for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.08, H, 0.1), metallo); st.position.set(s * xs, H / 2, zs); c.add(st); }
+    const architrave = new THREE.Mesh(new THREE.BoxGeometry(xs * 2 + 0.08, 0.32, 0.1), metallo); architrave.position.set(0, H - 0.16, zs); c.add(architrave);
+    // porte scorrevoli
+    this.porteGruppo = new THREE.Group(); c.add(this.porteGruppo);
+    this.ante = [-1, 1].map((s) => {
+      const a = new THREE.Mesh(new THREE.BoxGeometry(xs, H - 0.34, 0.035), mat(0xc9d2e3, { metalness: 0.6, roughness: 0.3 }));
+      a.position.set(s * xs / 2, (H - 0.34) / 2, zs - 0.03); a.userData.chiusa = s * xs / 2; a.userData.aperta = s * (xs * 1.5 + 0.05);
+      const oblo = new THREE.Mesh(new THREE.PlaneGeometry(xs * 0.5, 0.7), new THREE.MeshStandardMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.35 }));
+      oblo.position.set(0, 0.35, 0.02); a.add(oblo);
+      this.porteGruppo.add(a); return a;
+    });
+    this.porteAperte = true;
+    this.ante.forEach((a) => (a.position.x = a.userData.aperta));
+    // display sopra le porte (si legge da dentro)
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+    this.displayCanvas = cv; this.displayTex = new THREE.CanvasTexture(cv); this.displayTex.colorSpace = THREE.SRGBColorSpace;
+    const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.17), new THREE.MeshBasicMaterial({ map: this.displayTex }));
+    disp.position.set(0, H - 0.16, zs + 0.055); c.add(disp);
+    this.display('PIANO TERRA');
+    // pulsantiera: a destra, girata verso il centro, a 60–70 cm dagli occhi (la riempie main.js)
     this.pulsantiera = new THREE.Group();
-    this.pulsantiera.position.set(1.4, 0, -1.25); this.pulsantiera.rotation.y = -0.85;
-    const colonna = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), mat(0x3d4560, { metalness: 0.4 }));
-    colonna.position.y = 0.5; this.pulsantiera.add(colonna);
-    this.ascensore.add(this.pulsantiera);
+    const px = 0.56, pz = -0.42;
+    this.pulsantiera.position.set(px, 0, pz); this.pulsantiera.rotation.y = Math.atan2(-px, -pz);
+    const piastra = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 0.03), metallo); piastra.position.set(0, 1.27, -0.02);
+    this.pulsantiera.add(piastra);
+    c.add(this.pulsantiera);
+    // luce della cabina
+    const luce = new THREE.PointLight(0xfff1d6, 2.5, 4); luce.position.set(0, H - 0.1, 0); c.add(luce);
   }
+  display(testo, freccia = '') {
+    const g = this.displayCanvas.getContext('2d');
+    g.fillStyle = '#0b0f1a'; g.fillRect(0, 0, 512, 96);
+    g.fillStyle = '#ffb347'; g.font = 'bold 54px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText((freccia ? freccia + ' ' : '') + testo, 256, 50);
+    this.displayTex.needsUpdate = true;
+  }
+  async porte(aperte, sec = 0.8) {
+    if (this.porteAperte === aperte) return;
+    this.porteAperte = aperte;
+    const da = this.ante.map((a) => a.position.x);
+    await animate(sec, (t) => this.ante.forEach((a, i) => (a.position.x = da[i] + ((aperte ? a.userData.aperta : a.userData.chiusa) - da[i]) * t)));
+  }
+  // finestre viste da fuori: rosse e tremolanti (glitch), spente o accese
+  illumina(k, stato) { const b = this.piani[k]?.fascia; if (b) b.userData.stato = stato; }
 
   mostraPiani(k) {
     this.piani.forEach((p, i) => (p.gruppo.visible = Math.abs(i - k) <= 1));
@@ -187,6 +248,14 @@ export class Torre {
   }
   vaiSubito(k) { this.gruppo.position.y = this.yDi(k); this.attuale = k; this.mostraPiani(k); }
   update(dt, now) {
+    for (const p of this.piani) {
+      const f = p.fascia; if (!f) continue;
+      const st = f.userData.stato;
+      if (st === 'glitch') { f.material.color.setHex(0xff3045); f.material.opacity = Math.random() < 0.15 ? 0.15 : 0.6; }
+      else if (st === 'spento') { f.material.color.setHex(0x1d2433); f.material.opacity = 0.5; }
+      else { f.material.color.setHex(0xffd98a); f.material.opacity = 0.55; }
+    }
+    if (this.punta) this.punta.material.color.setHex(Math.sin(now * 6) > 0 ? 0xff3045 : 0x550010);
     for (const n of this.nuvole) { const u = n.userData; u.a += u.v * dt; n.position.x = Math.sin(u.a) * u.r; n.position.z = Math.cos(u.a) * u.r; }
   }
 }

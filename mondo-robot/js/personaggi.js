@@ -21,8 +21,8 @@ export const PERSONAGGI = [
   { id: 'aibi', tipo: 'amico', robot: 'aibi', nome: 'AIBI', colore: '#2fbf71',
     frasi: ['Ciao, sono AIBI! Sono piccolissimo.', 'Vi aiuto io con le carte!', 'Attenti al Glitch!'] },
 
-  { id: 'binot', tipo: 'laboratorio', file: '../robot-vr/lab/binot.html', nome: 'Binot', colore: '#ff7a3d' },
-  { id: 'galaxine', tipo: 'laboratorio', file: '../robot-vr/lab/galaxine.html', nome: 'Galaxine', colore: '#3d6dff' },
+  { id: 'binot', azioni: ['ciao', 'vola', 'lego', 'aiuta', 'danza'], tipo: 'laboratorio', file: '../robot-vr/lab/binot.html', nome: 'Binot', colore: '#ff7a3d' },
+  { id: 'galaxine', azioni: ['ciao', 'barzelletta', 'vola', 'atterra', 'decolla'], tipo: 'laboratorio', file: '../robot-vr/lab/galaxine.html', nome: 'Galaxine', colore: '#3d6dff' },
 
   // Fred, l'astronauta disegnato da un bambino della classe e costruito in 3D
   { id: 'fred', tipo: 'laboratorio', file: '../robot-vr/lab/fred.html', nome: 'Fred', colore: '#3d8bff' },

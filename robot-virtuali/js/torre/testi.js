@@ -3,13 +3,41 @@
 
 export const TITOLO = 'La torre dei robot';
 
-// Piano terra: Binot e Galaxine spiegano cosa è successo
+// Piano terra: dopo il filmato, Binot e Galaxine dicono cosa fare
 export const INTRO = [
-  ['galaxine', 'Finalmente! Aiuto! Il glitch di Tintan è entrato nella torre dei robot.'],
-  ['binot', 'EMO, Loona e AIBI sono impazziti: sono diventati giganti e non capiscono più niente.'],
-  ['galaxine', 'Per farli tornare normali non serve la forza: bisogna capire come funzionano. Ognuno ha i suoi sensori!'],
-  ['binot', 'Salite con l’ascensore, un piano alla volta. Se vi bloccate, toccate “Chiedi a Galaxine”.'],
+  ['galaxine', 'Siete arrivati! L’ascensore ha energia solo per il primo piano.'],
+  ['binot', 'Ogni robot che aiutate ci dà un modulo di energia: così l’ascensore sale di un piano.'],
+  ['galaxine', 'Non serve la forza: bisogna capire come funziona ogni robot. Se vi bloccate, chiedete a me!'],
 ];
+
+// IL FILMATO INIZIALE: un'inquadratura per riga (le immagini le fa filmato.js)
+export const FILMATO = [
+  { scena: 'torre', testo: 'Questa è la torre dei robot. Ogni piano custodisce una loro capacità: ascoltare, giocare, capire le emozioni, correggere gli errori.' },
+  { scena: 'glitch', testo: 'Una notte, dall’antenna sul tetto, è partito il glitch di Tintan. Un piano dopo l’altro, la torre si è spenta.' },
+  { scena: 'emo', testo: 'I robot sono diventati giganti e confusi. E l’ascensore è rimasto senza energia.' },
+  { scena: 'tintan', testo: 'In cima, nella sala dei server, Tintan ride: «Tanto nessuno arriverà mai quassù!»' },
+  { scena: 'atrio', testo: 'Al piano terra, Galaxine e Binot aspettano qualcuno che capisca i robot. Qualcuno come voi.' },
+];
+
+// cartello che compare arrivando a ogni piano (come i nomi delle zone nei videogiochi)
+export const SOTTOTITOLI_PIANO = ['Il punto di partenza', 'Ascolto e autocontrollo', 'Gioco e pianificazione', 'Emozioni e memoria', 'Errori ed empatia', 'Ricordi'];
+
+// MODULI: il premio di ogni boss, che aiuta nei piani dopo
+export const MODULI = {
+  sonar: { nome: 'Sonar di EMO', da: 'emo', colore: '#8b5cf6', testo: 'Da ora gli oggetti con cui potete interagire brillano.' },
+  fiuto: { nome: 'Fiuto di Loona', da: 'loona', colore: '#ff9a3d', testo: 'Da ora vedete in anticipo dove porta un programma.' },
+  scanner: { nome: 'Scanner di AIBI', da: 'aibi', colore: '#2fbf71', testo: 'Da ora vedete le emozioni dei personaggi.' },
+};
+
+// INDIZI DELLA TRAMA: uno nascosto in ogni piano. Raccolti tutti, sul tetto si legge il diario di Tintan.
+export const INDIZI = [
+  { id: 'disegno', piano: 0, titolo: 'Un disegno strappato', testo: 'Due personaggi disegnati dallo stesso bambino, lo stesso giorno. Uno è Fred. L’altro ha una macchia rossa sulla testa...' },
+  { id: 'spartito', piano: 1, titolo: 'Uno spartito', testo: '“Canzone per due amici”. Il primo nome è Fred. Il secondo è stato cancellato con la gomma.' },
+  { id: 'ciotola', piano: 2, titolo: 'Una ciotola impolverata', testo: 'C’è scritto “T.”. Accanto a quella di Loona, ma nessuno la usa da tanto tempo.' },
+  { id: 'foto', piano: 3, titolo: 'La foto del laboratorio', testo: 'Tutti i robot sorridono. In un angolo si vede un pezzetto di una sagoma scura, tagliata fuori dalla foto.' },
+  { id: 'cassetto', piano: 4, titolo: 'Un cassetto', testo: 'Etichetta: “TINTAN – da costruire”. Dentro: polvere, e un disegno con scritto “aspetto”.' },
+];
+export const DIARIO = 'Il diario di Tintan: «Il bambino ci ha disegnati insieme, me e Fred. Fred lo hanno costruito subito ed è partito per lo spazio. Io sono rimasto nel cassetto. Ho imparato da solo a usare i computer della torre... e ho fatto un po’ di dispetti. Volevo solo che qualcuno venisse a giocare con me.»';
 
 // I piani, dal basso verso l'alto. "boss" = il robot del piano.
 export const PIANI = [
@@ -123,7 +151,7 @@ export const TINTAN = {
 
 // ---------- tetto e finale ----------
 export const FINALE = [
-  ['fred', 'HELLO! Sono Fred, l’astronauta! Ho visto la torre accendersi dallo spazio!'],
+  ['fred', 'HELLO! Ho visto la torre accendersi dallo spazio! Tintan, amico mio, ti ho cercato da lassù!'],
   ['tintan', 'Fred! Ora sono amico di tutti. Questi ragazzi hanno capito come funzionano i robot.'],
   ['galaxine', 'Guardate i ricordi intorno al tetto: è tutto quello che abbiamo imparato insieme!'],
 ];

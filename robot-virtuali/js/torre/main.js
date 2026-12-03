@@ -1,13 +1,17 @@
 // LA TORRE DEI ROBOT – avvio, ascensore, storia, modalità (PC, VR, realtà mista) ed evento.
 import * as THREE from 'three';
-import { updateTweens, updateEffects, wait } from '../esterni.js';
+import { updateTweens, updateEffects, wait, animate } from '../esterni.js';
 import { Torre, CENTRO, RAGGIO } from './torre.js';
 import { Comandi } from '../motore/comandi.js';
 import { pannello, pulsante, scrittaVolante, COLORI } from '../motore/ui3d.js';
 import { sblocca, sfx } from '../motore/suoni.js';
-import { leggi, scrivi, nuovaPartita, cancellaTutto, superato, livello, vinto } from '../motore/salvataggio.js';
+import { leggi, scrivi, nuovaPartita, cancellaTutto, superato, livello, vinto, haModulo, prendiModulo, haIndizio, prendiIndizio } from '../motore/salvataggio.js';
+import { nuovaSessione, misura, impostazioni } from '../motore/registro.js';
+import { Regia } from './regia.js';
+import { Filmato } from './filmato.js';
+import { preparaOperatore } from './operatore.js';
 import { RobotLaboratorio } from '../robot/laboratorio.js';
-import { INTRO, PIANI, TETTO } from './testi.js';
+import { INTRO, PIANI, TETTO, SOTTOTITOLI_PIANO, MODULI as MODULI_PREMIO, INDIZI, DIARIO } from './testi.js';
 import * as pianoEmo from './piani/emo.js';
 import * as pianoLoona from './piani/loona.js';
 import * as pianoAibi from './piani/aibi.js';
@@ -39,6 +43,11 @@ comandi.limita = (pos) => {
   const d = new THREE.Vector2(pos.x - CENTRO.x, pos.z - CENTRO.z);
   if (d.length() > RAGGIO - 0.5) { d.setLength(RAGGIO - 0.5); pos.x = CENTRO.x + d.x; pos.z = CENTRO.z + d.y; }
 };
+const regia = new Regia({ scena, camera, comandi });
+// (usati dai piani mentre si costruiscono)
+const segnalati = [], indizi = [], scritte = [];
+const geoSegnale = new THREE.TorusGeometry(0.07, 0.015, 6, 20);
+let erroriDiFila = 0;
 const dom = (id) => document.getElementById(id);
 let evento = false, inGioco = false, pianoAttuale = 0, inViaggio = false;
 
@@ -51,12 +60,21 @@ function sottotitolo(nome, testo) {
   timerSott = Math.max(3, testo.length * 0.07);
 }
 const collega = (r) => { r.alParlare = sottotitolo; return r; };
-const radioPannello = new THREE.Group(); radioPannello.position.set(-0.95, 0, -1.45); radioPannello.rotation.y = 0.45; torre.ascensore.add(radioPannello);
+const radioPannello = new THREE.Group(); scena.add(radioPannello);
 let timerRadio = 0;
 function radio(testo) {
   radioPannello.clear();
-  const p = pannello({ titolo: '📻 Galaxine', testo, larghezza: 0.75, colore: '#0f9b8e', dim: 0.85 });
-  p.position.set(0, 1.85, 0); radioPannello.add(p);
+  // sul PC basta il sottotitolo; nel visore il messaggio compare davanti, un po' a sinistra, e resta fermo nel mondo
+  if (comandi.modalita !== 'pc') {
+    const p = pannello({ titolo: '📻 Galaxine', testo, larghezza: 0.75, colore: '#0f9b8e', dim: 0.85 });
+    const q = camera.getWorldQuaternion(new THREE.Quaternion());
+    const avanti = new THREE.Vector3(0, 0, -1).applyQuaternion(q); avanti.y = 0; avanti.normalize();
+    const sinistra = new THREE.Vector3(avanti.z, 0, -avanti.x);
+    const occhi = camera.getWorldPosition(new THREE.Vector3());
+    p.position.copy(occhi).addScaledVector(avanti, 1.2).addScaledVector(sinistra, 0.55); p.position.y = occhi.y - 0.1;
+    p.lookAt(occhi.x, p.position.y, occhi.z);
+    radioPannello.add(p);
+  }
   timerRadio = Math.max(6, testo.length * 0.09);
   sottotitolo('📻 Galaxine', testo);
   sfx.clic();
@@ -88,6 +106,13 @@ function preparaAtrio() {
     const pianta = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 1), new THREE.MeshStandardMaterial({ color: 0x5fb35f, flatShading: true })); pianta.position.set(x, 0.85, z);
     atrio.add(vaso, pianta);
   }
+  // oggetti vivi dell'atrio: il campanello sul banco (Binot arriva di corsa) e la bacheca dei piani
+  const campanello = new THREE.Group(); campanello.position.set(0.5, 0.95, -4.3); atrio.add(campanello);
+  campanello.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.8, roughness: 0.2 })));
+  setTimeout(() => oggettoVivo(campanello, () => { sfx.scintilla(); personaggi.binot.fai('aiuta', 'Din din! Eccomi! Serve aiuto? L’ascensore è dietro di voi.'); }, 0.25));
+  setTimeout(() => oggettoVivo(bacheca, () => personaggi.galaxine.dici('Ogni piano custodisce una capacità dei robot. Si sale in ordine: l’ascensore ha energia per un piano alla volta.', 6), 0.5));
+  // l'indizio del piano terra: un disegno strappato, vicino alla pianta in fondo
+  setTimeout(() => mettiIndizio(0, atrio, 2.7, 0.35, -6.1));
   const { binot, galaxine } = personaggi;
   atrio.add(binot.gruppo, galaxine.gruppo);
   binot.gruppo.position.set(-1.25, 0, -2.4); galaxine.gruppo.position.set(1.25, 0, -2.4);
@@ -132,10 +157,75 @@ for (let k = 1; k < MODULI.length; k++) {
       return rispetto.worldToLocal(p);
     },
     fine: (stelle) => pianoSuperato(k, id, stelle),
+    // porta chi gioca nel posto giusto per la fase (coordinate della stanza), con dissolvenza
+    posiziona: (x, z, yaw = 0, opz = {}) => regia.posiziona(new THREE.Vector3(x, 0, z), yaw, opz),
+    // registra una prova per l'area operatore
+    misura: (prova, valori) => misura(id, prova, { livello: livello(id), ...valori }),
+    // cambia la luce del piano (es. la sala dei server si accende quando Tintan diventa amico)
+    luce: (v) => { torre.emi.intensity = v; torre.sole.intensity = v * 0.8; },
+    // un errore: dopo alcuni errori di fila, se l'operatore lo vuole, Galaxine aiuta da sola
+    errore: () => contaErrore(k),
+    giusto: () => (erroriDiFila = 0),
+    haModulo,
+    segnala: (obj, h = 0.4) => segnala(obj, h),
+    oggettoVivo: (obj, reazione, h) => oggettoVivo(obj, reazione, h),
+    indizio: (x, y, z) => mettiIndizio(k, torre.piani[k].arredi, x, y, z),
   };
   piani[k] = { ctx, gioco: MODULI[k].crea(ctx), id };
 }
-const scritte = [];
+const filmato = new Filmato({ renderer, scena, camera, torre, personaggi, piani, comandi });
+
+// ---------- oggetti vivi, Sonar di EMO, indizi della trama ----------
+// oggetto vivo: si tocca e reagisce (rimbalzo, suono, e quello che il piano decide)
+function oggettoVivo(obj, reazione, h = 0.4) {
+  obj.userData.clic = () => {
+    const s0 = obj.scale.clone();
+    animate(0.35, (t) => obj.scale.copy(s0).multiplyScalar(1 + Math.sin(t * Math.PI) * 0.15)).then(() => obj.scale.copy(s0));
+    sfx.clic(); comandi.ultimoInput = performance.now();
+    reazione && reazione();
+  };
+  obj.userData.sopra = (on) => obj.traverse((m) => m.material && m.material.emissive && m.material.emissive.setHex(on ? 0x333344 : 0x000000));
+  comandi.registra(obj);
+  segnala(obj, h);
+  return obj;
+}
+// con il Sonar di EMO, sopra le cose che si possono toccare compare un segnale che pulsa
+function segnala(obj, h) {
+  const m = new THREE.Mesh(geoSegnale, new THREE.MeshBasicMaterial({ color: 0xb79bff, transparent: true, opacity: 0.9, depthWrite: false }));
+  m.userData.ignora = true; m.visible = false; m.position.y = h; m.userData.h = h;
+  obj.add(m); segnalati.push(m);
+}
+function mettiIndizio(k, stanza, x, y, z) {
+  const def = INDIZI.find((i) => i.piano === k);
+  if (!def) return null;
+  const g = new THREE.Group(); g.position.set(x, y, z); stanza.add(g);
+  const foglio = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.28), new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffe08a, emissiveIntensity: 0.35, side: THREE.DoubleSide }));
+  foglio.rotation.set(-0.3, 0.4, 0.1); g.add(foglio);
+  const luccichio = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd23f })); luccichio.position.set(0.1, 0.16, 0); g.add(luccichio);
+  g.userData.anima = (now) => { foglio.position.y = Math.sin(now * 1.5) * 0.03; luccichio.visible = Math.sin(now * 4) > 0; };
+  g.userData.clic = () => {
+    if (!g.visible) return;
+    prendiIndizio(def.id); sfx.scintilla();
+    misura(PIANI[k - 1]?.id || 'atrio', 'indizio', { esito: 'trovato', indizio: def.id });
+    const n = leggi().indizi.length;
+    const extra = n === 1 ? ' Chissà cosa succede se li trovo tutti...' : n === INDIZI.length ? ' Li avete trovati tutti! Sul tetto vi aspetta una sorpresa...' : '';
+    radio(`📜 ${def.titolo} (${n} di ${INDIZI.length}). ${def.testo}${extra}`);
+    g.visible = false; aggiornaBraccialetto();
+  };
+  g.visible = !haIndizio(def.id);
+  comandi.registra(g); segnala(g, 0.3);
+  indizi.push(g);
+  return g;
+}
+// errori di fila → aiuto automatico (se l'operatore lo ha attivato)
+function contaErrore(k) {
+  erroriDiFila++;
+  const imp = impostazioni();
+  if (imp.aiutiAutomatici && erroriDiFila >= imp.erroriPrimaDellAiuto) {
+    erroriDiFila = 0;
+    const g = piani[k]; if (g) { radio(g.gioco.aiuto()); misura(g.id, 'aiuto', { esito: 'aiuto', automatico: true }); }
+  }
+}
 
 function pianoAperto(k) {
   if (evento || k === 0) return true;
@@ -146,66 +236,103 @@ function pianoSuperato(k, id, stelle) {
   if (id !== 'tetto') {
     const nuovo = !superato(id);
     vinto(id, stelle, [id]);
+    misura(id, 'piano', { esito: 'ok', stelle });
     sfx.scintilla();
+    torre.illumina(k, 'acceso');
     const prossimo = NOMI_PIANI[k + 1];
-    setTimeout(() => radio(`${'⭐'.repeat(stelle)} Bravissimi! ${nuovo ? 'Il piano è libero. ' : ''}Prendete l’ascensore: prossimo piano, ${prossimo}.`), 4500);
+    // il premio: un modulo-potenziamento che vola da chi è guarito fino al braccialetto
+    const premio = Object.entries(MODULI_PREMIO).find(([, m]) => m.da === id);
+    setTimeout(() => {
+      if (premio && !haModulo(premio[0])) {
+        prendiModulo(premio[0]); aggiornaBraccialetto();
+        regia.cartello('Nuovo modulo: ' + premio[1].nome, premio[1].testo);
+        sfx.vittoria();
+      }
+    }, 4000);
+    setTimeout(() => radio(`${'⭐'.repeat(stelle)} Bravissimi! ${nuovo ? 'L’ascensore ha energia per un piano in più. ' : ''}Prossimo piano: ${prossimo}.`), 8500);
   }
   aggiornaPulsantiera();
 }
 
 // ---------- ascensore ----------
+// pulsantiera nella cabina: un pulsante per piano (il tetto in alto), poi "Chiedi a Galaxine"
+const NOMI_CORTI = ['Terra', ...PIANI.map((p) => p.nome.replace(/^(La |Il )/, '')), 'Tetto'];
 const pulsanti = new THREE.Group(); torre.pulsantiera.add(pulsanti);
 function aggiornaPulsantiera() {
   pulsanti.clear();
-  const titolo = pannello({ titolo: 'Ascensore', larghezza: 0.55, colore: '#3d4560', dim: 0.8 });
-  titolo.position.y = 1.85; pulsanti.add(titolo);
-  NOMI_PIANI.forEach((nome, k) => {
+  NOMI_CORTI.forEach((nome, k) => {
     const aperto = pianoAperto(k), qui = k === pianoAttuale;
     const fatto = k > 0 && k <= PIANI.length && superato(PIANI[k - 1].id);
-    const b = pulsante((qui ? '● ' : aperto ? '' : '🔒 ') + nome + (fatto ? ' ✓' : ''), () => vaiAlPiano(k),
-      { larghezza: 0.58, colore: qui ? COLORI.verde : PIANI[k - 1]?.colore || (k ? COLORI.giallo : COLORI.blu), W: 900, dim: 0.95, chiaro: !aperto });
-    b.position.y = 1.68 - (NOMI_PIANI.length - 1 - k) * 0.105; // il tetto in alto, il piano terra in basso
-    if (!aperto) b.material.opacity = 0.55;
+    const etichetta = `${k === 0 ? 'T' : k}  ${nome}${fatto ? ' ✓' : ''}${aperto ? '' : ' 🔒'}`;
+    const b = pulsante(etichetta, () => vaiAlPiano(k),
+      { larghezza: 0.36, colore: qui ? COLORI.verde : PIANI[k - 1]?.colore || (k ? COLORI.giallo : COLORI.blu), W: 760, dim: 1.05, chiaro: !aperto });
+    b.position.set(0, 1.12 + k * 0.088, 0.005); // il tetto in alto, il piano terra in basso
+    if (!aperto) b.material.opacity = 0.6;
     pulsanti.add(b);
   });
-  const aiuto = pulsante('💡 Chiedi a Galaxine', chiediAiuto, { larghezza: 0.58, colore: '#0f9b8e', W: 900, dim: 0.95 });
-  aiuto.position.y = 1.68 - NOMI_PIANI.length * 0.105 - 0.02; pulsanti.add(aiuto);
+  const aiuto = pulsante('💡 Chiedi a Galaxine', chiediAiuto, { larghezza: 0.36, colore: '#0f9b8e', W: 760, dim: 1.05 });
+  aiuto.position.set(0, 1.0, 0.005); pulsanti.add(aiuto);
   const g = piani[pianoAttuale];
   if (g && g.ctx.superato && g.gioco.rigioca) {
-    const r = pulsante('↻ Rigioca questo piano', () => { g.gioco.rigioca(); aggiornaPulsantiera(); }, { larghezza: 0.58, colore: COLORI.viola, W: 900, dim: 0.95, chiaro: true });
-    r.position.y = aiuto.position.y - 0.11; pulsanti.add(r);
+    const r = pulsante('↻ Rigioca il piano', () => { g.gioco.rigioca(); aggiornaPulsantiera(); }, { larghezza: 0.36, colore: COLORI.viola, W: 760, dim: 1.05, chiaro: true });
+    r.position.set(0, 0.9, 0.005); pulsanti.add(r);
   }
   comandi.registra(torre.pulsantiera);
   torre.lucePedana.color.set(pianoAperto(pianoAttuale + 1) && pianoAttuale < NOMI_PIANI.length - 1 ? 0x7dffb0 : 0x7df9ff);
+  aggiornaBarraPiani();
+}
+// sul PC i piani sono anche nella barra in alto: si possono scegliere da qualunque punto della stanza
+function aggiornaBarraPiani() {
+  const el = dom('piani'); if (!el) return;
+  el.innerHTML = '';
+  NOMI_CORTI.forEach((nome, k) => {
+    const b = document.createElement('button');
+    b.className = 'piano' + (k === pianoAttuale ? ' qui' : '') + (pianoAperto(k) ? '' : ' chiuso');
+    b.textContent = (k === 0 ? 'T' : k) + ' ' + nome; b.title = NOMI_PIANI[k];
+    b.onclick = () => vaiAlPiano(k);
+    el.prepend(b);
+  });
 }
 function chiediAiuto() {
   const g = piani[pianoAttuale];
-  if (!g) return radio(pianoAttuale === 0 ? 'Toccate il piano 1 sulla pulsantiera dell’ascensore. Per spostarvi nella stanza puntate il pavimento.' : '');
+  if (!g) return radio(pianoAttuale === 0 ? 'Toccate il piano 1 sulla pulsantiera dell’ascensore, alla vostra destra. Per spostarvi nella stanza puntate il pavimento.' : '');
+  misura(g.id, 'aiuto', { esito: 'aiuto' });
   radio(g.gioco.aiuto());
 }
 async function vaiAlPiano(k) {
   if (inViaggio || k === pianoAttuale) return;
   if (!pianoAperto(k)) {
     sfx.sbagliato();
-    radio(k === MODULI.length - 1 ? 'Il tetto si apre quando Tintan torna buono.' : `Prima bisogna liberare il piano ${k - 1}!`);
+    radio(k === MODULI.length - 1 ? 'Il tetto si apre quando Tintan torna buono.' : `L’ascensore non ha ancora energia: prima bisogna aiutare il robot del piano ${k - 1}!`);
     return;
   }
-  inViaggio = true; sfx.porta();
+  inViaggio = true;
   const vecchio = piani[pianoAttuale];
   if (vecchio && vecchio.gioco.esci) vecchio.gioco.esci();
-  comandi.suTerreno = null;
-  comandi.vaiA(new THREE.Vector3(0, 0, 0), 0);
-  if (comandi.modalita === 'pc') { comandi.pitch = -0.12; comandi.applicaSguardo(); }
-  comandi.teletrasporto = false;
+  comandi.suTerreno = null; comandi.teletrasporto = false;
+  // si rientra in cabina (dissolvenza), le porte si chiudono, si sale, le porte si aprono sul piano nuovo
+  await regia.posiziona(new THREE.Vector3(0, 0, 0), 0, { pitchPC: -0.1 });
+  regia.posto = null;
+  sfx.porta(); await torre.porte(false);
   const ar = comandi.modalita === 'ar';
   if (ar) for (const p of torre.piani) p.arredi.visible = false;
+  const su = k > pianoAttuale;
+  torre.display(NOMI_CORTI[k].toUpperCase(), su ? '▲' : '▼');
   sfx.ascensore(Math.min(6, 2.4 * Math.abs(k - pianoAttuale)));
+  // durante il viaggio il piano di arrivo si prepara (così all'apertura delle porte il boss è già lì)
+  const g = piani[k];
+  if (g) { g.ctx.superato = g.id !== 'tetto' && superato(g.id); }
   await torre.vaiAlPiano(k);
   pianoAttuale = k;
+  torre.display((k === 0 ? 'T' : k) + ' · ' + NOMI_CORTI[k].toUpperCase());
   if (ar) torre.piani.forEach((p, i) => (p.arredi.visible = i === k));
+  entraNelPiano();
+  sfx.scintilla();
+  await torre.porte(true);
+  regia.cartello(NOMI_PIANI[k], SOTTOTITOLI_PIANO[k]);
   comandi.teletrasporto = !ar;
   inViaggio = false;
-  entraNelPiano();
+  if (g) g.gioco.inizia ? g.gioco.inizia() : null;
 }
 // luce di ogni piano: la sala della musica e quella dei server sono buie
 const LUCE = [1.5, 0.35, 1.5, 1.4, 0.45, 1.7];
@@ -215,10 +342,36 @@ function entraNelPiano() {
   aggiornaPulsantiera();
   dom('piano').textContent = NOMI_PIANI[pianoAttuale];
   if (!g) return;
+  erroriDiFila = 0;
   g.ctx.superato = g.id !== 'tetto' && superato(g.id);
   g.gioco.entra();
   if (g.id === 'tetto') { g.gioco.giaUsato = true; scrivi((s) => { s.finale = true; }); }
 }
+
+// ---------- braccialetto: moduli e indizi (sul PC in alto a destra, nel visore sul polso sinistro) ----------
+const polso = new THREE.Group();
+function aggiornaBraccialetto() {
+  const s = leggi();
+  const el = dom('moduli');
+  if (el) {
+    el.innerHTML = '';
+    for (const [id, m] of Object.entries(MODULI_PREMIO)) {
+      const c = document.createElement('span'); c.className = 'modulo' + (s.moduli.includes(id) ? ' preso' : '');
+      c.textContent = m.nome; c.title = m.testo; c.style.setProperty('--c', m.colore); el.append(c);
+    }
+    const i = document.createElement('span'); i.className = 'modulo preso'; i.style.setProperty('--c', '#c9a227');
+    i.textContent = `📜 ${s.indizi.length}/${INDIZI.length}`; i.title = 'Indizi della trama trovati'; el.append(i);
+  }
+  polso.clear();
+  const testo = Object.entries(MODULI_PREMIO).map(([id, m]) => (s.moduli.includes(id) ? '● ' : '○ ') + m.nome).join('\n') + `\n📜 Indizi ${s.indizi.length}/${INDIZI.length}`;
+  const p = pannello({ titolo: 'Braccialetto', testo, larghezza: 0.2, colore: '#8b5cf6', dim: 0.7 });
+  p.position.set(0, 0.06, 0.05); p.rotation.x = -0.9; polso.add(p);
+  const torna = pulsante('🛗 Ascensore', () => regia.posiziona(new THREE.Vector3(0, 0, 0), 0), { larghezza: 0.16, colore: COLORI.blu, dim: 1.0 });
+  torna.position.set(0, 0.06 - p.userData.altezza / 2 * 0.62 - 0.035, 0.08); torna.rotation.x = -0.9; polso.add(torna);
+  comandi.registra(polso);
+}
+// il braccialetto va sul controller (o la mano) sinistro
+comandi.controller.forEach((c) => c.addEventListener('connected', (e) => { if (e.data.handedness === 'left') c.add(polso); }));
 
 // ---------- partita ----------
 function ricomincia(tipo) {
@@ -234,7 +387,20 @@ function ricomincia(tipo) {
   // il tetto ricomincia da capo (i piani si preparano quando ci si arriva)
   const t = piani[piani.length - 1];
   if (t.gioco.giaUsato) { t.ctx.stanza.clear(); t.gioco = pianoTetto.crea(t.ctx); }
+  // la torre vista da fuori: rossa dove c'è ancora il glitch, accesa dove i robot sono stati aiutati
+  torre.piani.forEach((p, k) => torre.illumina(k, k === 0 || (k <= PIANI.length && superato(PIANI[k - 1].id)) ? 'acceso' : 'glitch'));
+  indizi.forEach((g) => { const def = INDIZI.find((i) => i.piano === torre.piani.findIndex((p) => p.arredi === g.parent)); g.visible = !(def && haIndizio(def.id)); });
+  torre.porte(true, 0.01); torre.display('T · TERRA');
+  regia.posto = null;
   entraNelPiano();
+  aggiornaBraccialetto();
+  nuovaSessione({ modo: evento ? 'evento' : tipo, dispositivo: comandi.modalita });
+}
+async function avvia(tipo) {
+  ricomincia(tipo);
+  const imp = impostazioni();
+  // il filmato iniziale: per chi comincia (saltabile in qualunque momento)
+  if (tipo !== 'continua' && imp.filmato) { await filmato.avvia(); scrivi((s) => { s.filmatoVisto = true; }); }
   if (tipo === 'continua' && Object.keys(leggi().piani).length) radio('Bentornati! L’ascensore vi porta ai piani che avete già liberato.');
   else intro();
 }
@@ -272,10 +438,10 @@ async function inizia(modo, dove) {
   sblocca();
   evento = modo === 'evento';
   dom('menu').hidden = true; inGioco = true;
-  ricomincia(modo === 'continua' ? 'continua' : 'nuova');
   aggiornaBarra();
   if (dove === 'vr') await entra('immersive-vr').catch((e) => console.warn(e));
   if (dove === 'ar') await entra('immersive-ar').catch((e) => console.warn(e));
+  avvia(modo === 'continua' ? 'continua' : 'nuova');
 }
 function mostraMenu() {
   if (renderer.xr.isPresenting) return;
@@ -300,6 +466,8 @@ if (navigator.xr) {
   navigator.xr.isSessionSupported('immersive-ar').then((ok) => { dom('bAR').hidden = !ok; dom('dAR').disabled = !ok; }).catch(() => {});
 }
 aggiornaPulsantiera();
+preparaOperatore(dom('operatore'), PIANI);
+dom('bOperatore').onclick = () => (dom('operatore').hidden = false);
 mostraMenu();
 
 // ---------- ciclo ----------
@@ -313,19 +481,26 @@ function passo(dt, now) {
   for (let k = Math.max(1, pianoAttuale - 1); k <= Math.min(piani.length - 1, pianoAttuale + 1); k++) piani[k].gioco.update(dt, now);
   for (let i = scritte.length - 1; i >= 0; i--) if (scritte[i].userData.anima(dt)) scritte.splice(i, 1);
   if (timerRadio > 0) { timerRadio -= dt; if (timerRadio <= 0) radioPannello.clear(); }
+  regia.update(dt);
+  filmato.update(dt);
+  // Sonar di EMO: i segnali sopra le cose da toccare
+  const sonar = haModulo('sonar');
+  for (const m of segnalati) { m.visible = sonar; if (sonar) { m.position.y = m.userData.h + Math.sin(now * 3) * 0.04; m.rotation.x = Math.PI / 2; m.material.opacity = 0.5 + Math.sin(now * 5) * 0.4; } }
+  for (const g of indizi) if (g.visible) g.userData.anima(now);
   if (timerSott > 0) { timerSott -= dt; if (timerSott <= 0) dom('sottotitoli').hidden = true; }
 }
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, orologio.getDelta()), now = performance.now() / 1000;
   passo(dt, now);
   // modalità evento: dopo 3 minuti senza toccare niente si ricomincia da capo per il visitatore dopo
-  if (evento && inGioco && !inViaggio && performance.now() - comandi.ultimoInput > 180000) { comandi.ultimoInput = performance.now(); ricomincia('nuova'); }
-  renderer.render(scena, camera);
+  if (evento && inGioco && !inViaggio && performance.now() - comandi.ultimoInput > 180000) { comandi.ultimoInput = performance.now(); avvia('nuova'); }
+  renderer.render(scena, filmato.cameraAttiva || camera);
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // per le prove automatiche
 window.__tv = {
+  filmato, regia, avvia, indizi,
   torre, comandi, camera, rig, scena, renderer, piani, personaggi, vaiAlPiano, ricomincia, radio, stato: () => leggi(),
   avanza(sec) { for (let t = 0; t < sec; t += 0.05) passo(0.05, performance.now() / 1000 + t); },
   modalita(m) { comandi.modalita = m; preparaModalita(); },

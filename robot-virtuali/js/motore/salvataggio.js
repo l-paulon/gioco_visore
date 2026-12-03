@@ -1,7 +1,8 @@
 // SALVATAGGIO: i progressi restano nel browser (PC o visore) anche se si chiude tutto.
 // "Nuova partita" azzera i piani superati ma ricorda cosa si è già visto, così sfide e domande cambiano.
 import { CHIAVE_SALVATAGGIO as CHIAVE } from '../config.js';
-const VUOTO = () => ({ piani: {}, livelli: {}, visti: {}, recenti: {}, partite: 0, finale: false, iniziata: false });
+import { impostazioni } from './registro.js';
+const VUOTO = () => ({ piani: {}, livelli: {}, visti: {}, recenti: {}, partite: 0, finale: false, iniziata: false, moduli: [], indizi: [], filmatoVisto: false });
 
 let stato = null;
 export function leggi() {
@@ -16,7 +17,8 @@ export function scrivi(fn) {
   return s;
 }
 export function nuovaPartita() {
-  scrivi((s) => { s.piani = {}; s.finale = false; s.iniziata = true; s.partite = (s.partite || 0) + 1; });
+  // i piani e i moduli ripartono da zero; gli indizi della trama trovati restano (sono una collezione)
+  scrivi((s) => { s.piani = {}; s.moduli = []; s.finale = false; s.iniziata = true; s.partite = (s.partite || 0) + 1; });
 }
 export function cancellaTutto() {
   stato = VUOTO();
@@ -24,10 +26,17 @@ export function cancellaTutto() {
 }
 export const superato = (piano) => !!leggi().piani[piano];
 // livello di una sfida: sale ogni volta che la si vince (rigiocando è più difficile)
-export const livello = (sfida) => leggi().livelli[sfida] || 1;
+// (l'operatore può scegliere il livello di partenza)
+export const livello = (sfida) => leggi().livelli[sfida] || impostazioni().livelloIniziale[sfida] || 1;
+// difficoltà "a gradini": sale dopo una sfida riuscita bene, scende di uno se è andata con molti errori
 export function vinto(piano, stelle, sfide = []) {
   scrivi((s) => {
-    for (const k of sfide) s.livelli[k] = Math.min(5, (s.livelli[k] || 1) + 1);
+    for (const k of sfide) { const l = s.livelli[k] || impostazioni().livelloIniziale[k] || 1; s.livelli[k] = Math.max(1, Math.min(5, l + (stelle >= 2 ? 1 : -1))); }
     s.piani[piano] = { stelle: Math.max(stelle, s.piani[piano]?.stelle || 0) };
   });
 }
+
+export const haModulo = (m) => leggi().moduli.includes(m);
+export function prendiModulo(m) { scrivi((s) => { if (!s.moduli.includes(m)) s.moduli.push(m); }); }
+export const haIndizio = (i) => leggi().indizi.includes(i);
+export function prendiIndizio(i) { scrivi((s) => { if (!s.indizi.includes(i)) s.indizi.push(i); }); }

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Fumetto } from '../motore/ui3d.js';
 import { voce } from '../motore/suoni.js';
-import { ROBOT_LABORATORIO, MODULI_PRONTI } from '../config.js';
+import { ROBOT_LABORATORIO, MODULI_PRONTI, AZIONI_PERMESSE } from '../config.js';
 
 let contatore = 0, coda = Promise.resolve();
 const cache = new Map();
@@ -54,7 +54,8 @@ export class RobotLaboratorio {
       // il robot del laboratorio parla con il SUO fumetto e la voce del browser: qui usiamo i nostri
       this.robot.say = (testo, s) => this.dici(testo, s);
       if (this.robot.bubble && this.robot.bubble.sprite) this.robot.bubble.sprite.visible = false;
-      this.azioni = (this.robot.actions || []).map((a) => a[0]);
+      const permesse = AZIONI_PERMESSE[id];
+      this.azioni = (this.robot.actions || []).map((a) => a[0]).filter((a) => !permesse || permesse.includes(a));
       base.updateWorldMatrix(true, true);
       const box = new THREE.Box3();
       base.traverseVisible((o) => { if (o.isMesh && !o.isSprite) box.expandByObject(o); });

@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { creaRobot, INFO } from '../../robot/simulato.js';
 import { sfx, musicaFesta } from '../../motore/suoni.js';
-import { FINALE, RICORDI, PIANI } from '../testi.js';
+import { FINALE, RICORDI, PIANI, INDIZI, DIARIO } from '../testi.js';
+import { haIndizio } from '../../motore/salvataggio.js';
 import { confetti } from '../../esterni.js';
 import { animate, wait, pannello, pulsante, COLORI, v3, mat, piedistallo } from './comune.js';
 
@@ -28,7 +29,7 @@ export function crea(ctx) {
     r.gruppo.position.set(-0.9 + i * 0.9, ped.userData.altezza, -2.4); stanza.add(r.gruppo);
     const nome = pannello({ titolo: INFO[tipo].nome, larghezza: 0.32, colore: INFO[tipo].colore, dim: 0.9 });
     nome.position.set(-0.9 + i * 0.9, 0.55, -2.03); stanza.add(nome);
-    r.gruppo.userData.clic = () => (Math.random() < 0.5 ? r.accarezzato() : r.balla(2.5));
+    r.gruppo.userData.clic = () => { if (!toccaVero(i)) (Math.random() < 0.5 ? r.accarezzato() : r.balla(2.5)); };
     ctx.registra(r.gruppo);
     veri.push(r);
   });
@@ -51,16 +52,53 @@ export function crea(ctx) {
     ctx.registra(ricordi);
   }
   // riepilogo e pulsanti
-  const centro = new THREE.Group(); centro.position.set(0, 0, -1.3); stanza.add(centro);
+  const centro = new THREE.Group(); centro.position.set(0, 0, -1.6); stanza.add(centro);
   function costruisciRiepilogo() {
     centro.clear();
     const s = ctx.stato();
     const stelle = PIANI.reduce((n, x) => n + (s.piani[x.id]?.stelle || 0), 0);
     const fatti = PIANI.filter((x) => s.piani[x.id]).length;
-    const pan = pannello({ titolo: `🏆 ${fatti} piani su ${PIANI.length} · ⭐ ${stelle}`, testo: 'Toccate un ricordo per riascoltarlo, o un robot per giocarci.', larghezza: 0.95, colore: COLORI.giallo, dim: 0.8 });
+    const ind = INDIZI.filter((i) => haIndizio(i.id)).length;
+    const pan = pannello({ titolo: `🏆 ${fatti} piani su ${PIANI.length} · ⭐ ${stelle} · 📜 ${ind}/${INDIZI.length}`, testo: ind < INDIZI.length ? 'Toccate un ricordo per riascoltarlo. Mancano alcuni indizi della trama: chissà cosa succede se li trovate tutti...' : 'Toccate un ricordo per riascoltarlo. Avete tutti gli indizi: cercate la botola viola!', larghezza: 1.05, colore: COLORI.giallo, dim: 0.8 });
     pan.position.y = 1.75; centro.add(pan);
     ctx.registra(centro);
   }
+
+  // ---------- il gioco segreto di Tintan (si sblocca con tutti gli indizi) ----------
+  // Una sequenza di robot che si illuminano: bisogna ripeterla nello stesso ordine (come il test di Corsi).
+  // Ogni volta la sequenza si allunga di uno; si misura la lunghezza massima ricordata.
+  const segreto = new THREE.Group(); stanza.add(segreto);
+  const botola = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 24), new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x8b5cf6, emissiveIntensity: 0.6 }));
+  botola.position.set(2.0, 0.03, -2.0); segreto.add(botola);
+  let sequenza = [], inserita = [], mostraSeq = false, record = 0;
+  function tuttiGliIndizi() { return INDIZI.every((i) => haIndizio(i.id)); }
+  async function avviaSegreto() {
+    if (mostraSeq || sequenza.length) return;
+    p.tintan && p.tintan.dici('Avete trovato il mio diario! Allora giochiamo al MIO gioco: ripetete la sequenza dei robot!', 5);
+    sequenza = []; record = 0;
+    await wait(4); prossimo();
+  }
+  async function prossimo() {
+    sequenza.push(Math.floor(Math.random() * veri.length)); inserita = [];
+    mostraSeq = true;
+    await wait(0.8);
+    for (const i of sequenza) { veri[i].salta(); sfx.giusto(); await wait(0.75); }
+    mostraSeq = false;
+  }
+  function toccaVero(i) {
+    if (!sequenza.length || mostraSeq) return false;
+    inserita.push(i); veri[i].contento();
+    const k = inserita.length - 1;
+    if (sequenza[k] !== i) {
+      sfx.sbagliato(); ctx.misura('corsi', { esito: 'fine', span: record });
+      p.tintan && p.tintan.dici(`Bravissimi! Avete ricordato ${record} robot di fila. Riprovate quando volete!`, 5);
+      sequenza = []; return true;
+    }
+    if (inserita.length === sequenza.length) { record = sequenza.length; sfx.vittoria(); ctx.scritta('🧠 ' + record, v3(0, 1.6, -2.4), '#8b5cf6'); setTimeout(prossimo, 900); }
+    return true;
+  }
+  botola.userData.clic = () => avviaSegreto();
+  ctx.registra(segreto); ctx.segnala(botola, 0.4);
 
   let festaFatta = false;
   async function festa() {
@@ -69,7 +107,7 @@ export function crea(ctx) {
     const fred = p.fred;
     if (fred) {
       await fred.pronto;
-      stanza.add(fred.gruppo); fred.gruppo.position.set(1.4, 9, -3.2);
+      stanza.add(fred.gruppo); fred.gruppo.position.set(1.7, 9, -3.6);
       fred.fai('vola', '');
       await animate(3.5, (t) => { fred.gruppo.position.y = 9 * (1 - t) * (1 - t); fred.gruppo.rotation.y += 0.04; });
       fred.gruppo.position.y = 0; fred.guarda(ctx.camera.getWorldPosition(new THREE.Vector3()));
@@ -89,8 +127,14 @@ export function crea(ctx) {
 
   return {
     nome: 'tetto',
+    async inizia() { await ctx.posiziona(0, -0.6, 0, { pitchPC: -0.2 }); },
     entra() {
       costruisciRicordi(); costruisciRiepilogo();
+      segreto.visible = tuttiGliIndizi();
+      if (segreto.visible) {
+        const d = pannello({ titolo: '📜 Il diario di Tintan', testo: DIARIO.replace('Il diario di Tintan: ', ''), larghezza: 1.1, colore: '#8b5cf6', dim: 0.8 });
+        d.position.set(2.0, 1.7, -2.2); d.lookAt(0, 1.7, 0.5); segreto.add(d);
+      }
       if (!festaFatta) festa();
       else for (const id of ['fred', 'tintan', 'galaxine', 'binot']) if (p[id] && p[id].gruppo.parent !== stanza) stanza.add(p[id].gruppo);
     },

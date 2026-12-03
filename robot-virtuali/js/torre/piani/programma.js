@@ -54,24 +54,36 @@ export class GrigliaPavimento {
     }
   }
   esegui(programma) { return esegui(this.liv, programma); }
+  // anteprima del percorso (modulo "Fiuto di Loona"): pallini dove andrà il robot, rossi dove sbatterà
+  anteprima(programma) {
+    if (this.scia) this.g.remove(this.scia);
+    this.scia = new THREE.Group(); this.g.add(this.scia);
+    if (!programma || !programma.length) return;
+    const { esito, passi } = esegui(this.liv, programma);
+    passi.forEach((p, i) => {
+      if (!i) return;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: i === passi.length - 1 && esito !== 'ok' ? 0xff3045 : 0xffb347, transparent: true, opacity: 0.85 }));
+      m.position.copy(this.pos(p.x, p.z)); m.position.y = 0.08; this.scia.add(m);
+    });
+  }
 }
 
 // console inclinata davanti a chi gioca (all'altezza della vita): programma, carte, comandi
 export class Console {
-  constructor(genitore, colore) {
-    this.g = new THREE.Group(); this.g.position.set(0, 0.72, -0.62); this.g.rotation.x = -0.85; genitore.add(this.g);
+  constructor(genitore, colore, z = -0.62) {
+    this.g = new THREE.Group(); this.g.position.set(0, 0.72, z); this.g.rotation.x = -0.85; genitore.add(this.g);
     this.colore = colore;
     const piano = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.62, 0.04), mat(0x2b3045, { roughness: 0.5 }));
     piano.position.z = -0.025; this.g.add(piano);
     this.contenuto = new THREE.Group(); this.g.add(this.contenuto);
     const gamba = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.72, 0.1), mat(0x2b3045));
-    gamba.position.set(0, 0.36, -0.75); genitore.add(gamba); this.gamba = gamba;
+    gamba.position.set(0, 0.36, z - 0.13); genitore.add(gamba); this.gamba = gamba;
   }
   set visible(v) { this.g.visible = v; this.gamba.visible = v; }
   // { titolo, programma, max, palette, clicCarta, azioni: [[testo, fn, colore]], evidenzia }
   mostra({ titolo, programma, max = programma.length, palette = null, clicCarta = null, azioni = [], evidenzia = -1 }) {
     const c = this.contenuto; c.clear();
-    const t = pannello({ testo: titolo, larghezza: 1.35, colore: 'rgba(0,0,0,0)', sfondo: 'rgba(0,0,0,0)', inchiostro: '#ffffff', dim: 1.0 });
+    const t = pannello({ testo: titolo, larghezza: 1.35, colore: 'rgba(0,0,0,0)', sfondo: 'rgba(0,0,0,0)', inchiostro: '#ffffff', dim: 0.8 });
     t.position.set(0, 0.235, 0.005); c.add(t);
     // le carte del programma
     const vista = [...programma]; while (vista.length < max) vista.push('·');

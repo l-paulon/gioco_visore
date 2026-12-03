@@ -34,6 +34,46 @@
     .dove button:disabled { opacity: .45; cursor: not-allowed; }
     .piccolo { font-size: 14px; color: #6a7186; margin-top: 12px; }
     .piccolo button { font: inherit; background: none; border: 0; color: #8b5cf6; text-decoration: underline; cursor: pointer; }
+    /* cartello del piano (come i nomi delle zone nei videogiochi) */
+    #cartello { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; color: #fff; pointer-events: none; opacity: 0; text-shadow: 0 3px 14px rgba(0,0,0,.6); }
+    #cartello b { display: block; font-size: clamp(30px, 5vw, 56px); line-height: 1.05; letter-spacing: .02em; }
+    #cartello span { display: block; font-size: clamp(16px, 2.2vw, 24px); color: #ffd23f; margin-top: 6px; letter-spacing: .12em; text-transform: uppercase; }
+    #cartello::after { content: ''; display: block; height: 3px; margin: 10px auto 0; width: 0; background: #ffd23f; }
+    #cartello.vai { animation: cartello 4.2s ease both; }
+    #cartello.vai::after { animation: linea 4.2s ease both; }
+    @keyframes cartello { 0% { opacity: 0; transform: translate(-50%, 10px); } 15%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+    @keyframes linea { 0% { width: 0; } 30%, 100% { width: 70%; } }
+    /* filmato: bande da cinema, didascalia, nero tra le inquadrature */
+    #filmato { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+    #filmato[hidden] { display: none; }
+    #filmato .banda { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .8s ease; }
+    #filmato .su { top: 0; } #filmato .giu { bottom: 0; }
+    #filmato.aperto .banda { height: 11vh; }
+    #filmatoNero { position: absolute; inset: 0; background: #000; opacity: 1; transition: opacity .45s ease; }
+    #filmatoTesto { position: absolute; left: 50%; bottom: 2.2vh; transform: translateX(-50%); width: min(900px, 88vw); color: #fff; font-size: clamp(17px, 2.2vw, 24px); line-height: 1.35; text-align: center; }
+    #filmatoTitolo { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: clamp(40px, 8vw, 96px); font-weight: 800; letter-spacing: .08em; }
+    #filmatoTitolo[hidden] { display: none; }
+    #filmatoSalta { position: absolute; right: 18px; top: calc(11vh + 12px); pointer-events: auto; background: rgba(255,255,255,.15); color: #fff; border: 2px solid rgba(255,255,255,.5); }
+    /* piani e moduli */
+    #piani { display: flex; flex-direction: column-reverse; gap: 3px; position: fixed; right: 10px; bottom: 90px; opacity: .8; }
+    #piani:hover { opacity: 1; }
+    #piani .piano { font: inherit; font-weight: 800; font-size: 12px; border: 0; border-radius: 10px; padding: 4px 12px; background: rgba(255,255,255,.9); cursor: pointer; text-align: left; }
+    #piani .piano.qui { background: #2fbf71; color: #fff; }
+    #piani .piano.chiuso { opacity: .45; }
+    #moduli { display: flex; gap: 6px; }
+    .modulo { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.6); color: #8a8fa0; border: 2px dashed #b8bccb; }
+    .modulo.preso { background: #fff; color: var(--c); border: 2px solid var(--c); }
+    #barra[hidden] ~ #piani { display: none; }
+    body.cinema #barra, body.cinema #piani, body.cinema #sottotitoli { display: none !important; }
+    /* area operatore */
+    #operatore { position: fixed; inset: 0; background: rgba(20,22,35,.55); display: grid; place-items: center; z-index: 30; overflow: auto; padding: 20px; }
+    #operatore[hidden] { display: none; }
+    .operatore { width: min(820px, 94vw); max-height: 90vh; overflow: auto; text-align: left; }
+    .operatore fieldset { border: 2px solid #e3e6ef; border-radius: 14px; margin: 10px 0; display: grid; gap: 6px; }
+    .operatore table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 6px 0 10px; }
+    .operatore th, .operatore td { border-bottom: 1px solid #e3e6ef; padding: 4px 6px; text-align: left; }
+    .operatore .nota { font-size: 14px; color: #6a7186; }
+    .operatore .riga { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   </style>
   <script type="importmap">
     {
@@ -63,7 +103,7 @@
       <div class="piccolo">
         Sul PC: trascina per guardarti intorno, clic sul pavimento per camminare (o tasti W A S D).<br>
         Nel visore: punta il pavimento e premi il grilletto per spostarti, levetta per girarti.<br>
-        <a href="index.html">🏠 Robot virtuali</a> · <button id="bCancella">cancella i progressi</button>
+        <a href="index.html">🏠 Robot virtuali</a> · <button id="bOperatore">📊 area operatore</button> · <button id="bCancella">cancella i progressi</button>
       </div>
     </div>
   </div>
@@ -74,9 +114,20 @@
     <button class="btn viola" id="bVR" hidden>🥽 Entra in VR</button>
     <button class="btn viola" id="bAR" hidden>🪟 Realtà mista</button>
     <span id="piano" class="btn" style="pointer-events:none">Piano terra</span>
-    <span id="aiuto">Trascina per guardarti intorno · clic sul pavimento per camminare · l’ascensore è alla tua destra</span>
+    <span id="moduli"></span>
+    <span id="aiuto">Trascina per guardarti intorno · clic sul pavimento per camminare · i piani sono a destra</span>
   </div>
+  <div id="piani"></div>
   <div id="sottotitoli" hidden></div>
+  <div id="cartello"><b></b><span></span></div>
+  <div id="filmato" hidden>
+    <div id="filmatoNero"></div>
+    <div class="banda su"></div><div class="banda giu"></div>
+    <div id="filmatoTesto"></div>
+    <div id="filmatoTitolo" hidden>LA TORRE DEI ROBOT</div>
+    <button class="btn" id="filmatoSalta">Salta ⏭</button>
+  </div>
+  <div id="operatore" hidden></div>
   <script type="module" src="js/torre/main.js"></script>
 </body>
 </html>

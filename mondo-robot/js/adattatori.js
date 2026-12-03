@@ -169,7 +169,8 @@ class Laboratorio extends Personaggio {
         viewerPosition: (out = new THREE.Vector3()) => scena.camera.getWorldPosition(out),
       };
       this.robot = new Classe(base, lab);
-      this.azioni = (this.robot.actions || []).map((a) => a[0]);
+      // solo le azioni adatte ai bambini (in personaggi.js: es. niente "chiama la mamma")
+      this.azioni = (this.robot.actions || []).map((a) => a[0]).filter((a) => !voce.azioni || voce.azioni.includes(a));
       this.nAzione = 0;
       adatta(this.contenitore, base, this.altezza);
     }).catch((e) => {
