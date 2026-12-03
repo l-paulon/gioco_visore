@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulatore dei robot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Baloo 2", system-ui, sans-serif; color: #1d2433; background: #eaf3ff; }
+    canvas { display: block; touch-action: none; }
+    #barra { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn { font: inherit; font-weight: 800; font-size: 17px; border: 3px solid transparent; border-radius: 999px; padding: 6px 16px; background: #fff; color: #1d2433; text-decoration: none; box-shadow: 0 3px 10px rgba(0,0,0,.15); cursor: pointer; }
+    .btn.scelto { border-color: #8b5cf6; background: #f1ebff; }
+    .btn.viola { background: #8b5cf6; color: #fff; }
+    .btn[hidden] { display: none; }
+    #info { position: fixed; top: 64px; left: 12px; width: min(330px, 40vw); background: rgba(255,255,255,.9); border-radius: 16px; padding: 10px 14px; font-size: 15px; line-height: 1.35; }
+    #info div { margin-top: 6px; }
+    #azioni { position: fixed; left: 12px; right: 12px; bottom: 74px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    #sottotitoli { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(760px, 90vw); background: rgba(29,36,51,.85); color: #fff; border-radius: 18px; padding: 10px 20px; font-size: 20px; text-align: center; pointer-events: none; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="barra">
+    <a class="btn" href="index.html">🏠 Robot virtuali</a>
+    <a class="btn" data-robot="emo" href="?robot=emo">EMO</a>
+    <a class="btn" data-robot="loona" href="?robot=loona">Loona</a>
+    <a class="btn" data-robot="aibi" href="?robot=aibi">AIBI</a>
+    <button class="btn viola" id="bVR" hidden>🥽 Entra in VR</button>
+  </div>
+  <div id="info"></div>
+  <div id="azioni"></div>
+  <div id="sottotitoli" hidden></div>
+  <script type="module" src="js/simulatore/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+# Gioca coi nostri robot virtuali
+
+Questa cartella è una **sezione a sé**: si può spostare in un altro sito senza toccare il resto. Tutti i percorsi
+verso l'esterno sono in due soli file:
+- `js/esterni.js`: i modelli 3D di EMO, Loona e AIBI e alcuni strumenti presi da `robot-vr`;
+- `js/config.js`: le pagine dei robot del laboratorio (Binot, Galaxine, Fred, Tintan) e la chiave del salvataggio.
+
+Le pagine sono tre:
+- `index.html`, la pagina della sezione;
+- `torre.html`, il gioco;
+- `simulatore.html?robot=emo|loona|aibi`, i robot veri da provare.
+
+Nessun robot parla con la voce sintetica del browser. Fanno versi da robot, ognuno il suo, e le parole compaiono
+nei fumetti e nei sottotitoli.
+
+## La torre dei robot
+
+Il glitch di Tintan ha mandato in tilt i robot della torre: sono diventati giganti e confusi. Si sale con
+l'ascensore di vetro, un piano alla volta. Ogni piano è una stanza chiusa e il robot che ci vive è il "boss".
+Non si vince con la forza: bisogna **capire come funziona il robot**, cioè i suoi sensori veri.
+
+| Piano | Boss | Come si fa tornare normale |
+|---|---|---|
+| Terra | Binot e Galaxine | Raccontano cosa è successo e spiegano l'ascensore |
+| 1 · Sala della musica | EMO | **Microfono**: EMO canticchia un ritmo e bisogna fargli sentire la cassa che suona lo stesso ritmo. Poi il **sensore di tocco**: carezze sulla testa, ma solo quando gli occhi sono azzurri |
+| 2 · Giardino di Loona | Loona | **Gioco**: inseguirla non serve. Si lancia la palla e lei la riporta. Poi la si **programma** con le carte per riportarla alla cuccia |
+| 3 · Stanza delle emozioni | AIBI | **Telecamera**: si mostra ad AIBI la maschera con l'emozione giusta (o quella della situazione che racconta). Poi la **memoria**: tre domande sul percorso |
+| 4 · Sala dei server | Tintan | **Debug**: si trova la carta sbagliata nel suo programma dei dispetti. Poi l'**empatia**: cosa gli diciamo quando si arrabbia? |
+| 5 · Tetto | Fred | Fred atterra dallo spazio e si fa festa. Intorno al tetto ci sono i **ricordi** del percorso. EMO, Loona e AIBI sono qui alla loro grandezza vera |
+
+Quando un boss guarisce torna piccolo come il robot vero e resta su un piedistallo: si può accarezzare e ci si
+può giocare. Sull'ascensore c'è **💡 Chiedi a Galaxine**: a ogni richiesta dà un aiuto più preciso.
+
+**A prova di "ricomincia".** I piani superati restano salvati. Se si esce a metà di un piano, rientrando la sfida
+ricomincia con contenuti nuovi: ritmi, percorsi, emozioni, domande, bug e risposte a Tintan cambiano ogni volta, e
+rigiocando diventano un po' più difficili. Dall'ascensore si può rigiocare un piano già superato.
+
+**Modalità evento.** Tutti i piani sono aperti. Se nessuno tocca niente per 3 minuti, il gioco riparte da capo
+per il visitatore successivo.
+
+**Dove si gioca.**
+- **PC**: si trascina per guardarsi intorno e si clicca sul pavimento per camminare.
+- **Quest in VR**: si punta il pavimento e si preme il grilletto per il teletrasporto; la levetta fa girare.
+  Si toccano le cose con il grilletto, oppure con le mani (carezze, maschere).
+- **Realtà mista**: muri e paesaggio spariscono, e robot e oggetti del piano compaiono nella stanza vera.
+  Serve uno spazio libero di circa 4 × 4 metri davanti a chi gioca.
+
+## Struttura del codice
+
+```
+js/esterni.js              percorsi verso robot-vr (unico punto da cambiare se si sposta la sezione)
+js/config.js               robot del laboratorio, chiave di salvataggio
+js/motore/                 riusabile da qualsiasi gioco futuro
+  comandi.js               mouse, tastiera, controller, mani, teletrasporto
+  ui3d.js                  pannelli, pulsanti, fumetti 3D
+  suoni.js                 versi dei robot, effetti, ritmi, musica (tutto sintetizzato)
+  salvataggio.js casuale.js griglia.js   progressi, pesca senza ripetere, percorsi generati e verificati
+js/robot/
+  simulato.js              EMO, Loona, AIBI con umore (tilt), sensori e reazioni
+  laboratorio.js           carica i robot delle pagine del laboratorio
+js/torre/
+  testi.js                 TUTTI I TESTI della torre (da cambiare per altre occasioni)
+  torre.js                 l'edificio, l'ascensore, il paesaggio
+  main.js                  storia, ascensore, modalità, menu
+  piani/emo.js loona.js aibi.js tintan.js tetto.js   un file per piano
+  piani/programma.js comune.js                       griglia sul pavimento, console delle carte, pezzi comuni
+js/simulatore/             simulatore dei robot veri (sensori.js = le spiegazioni)
+```
+
+**Aggiungere un piano**: si crea `js/torre/piani/nuovo.js` con `crea(ctx)`, che restituisce
+`{ entra, update, aiuto, rigioca }`. Quando il boss guarisce chiama `ctx.fine(stelle)`. Poi lo si aggiunge a
+`PIANI` in `testi.js` e a `MODULI` in `main.js`.

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gioca coi nostri robot virtuali</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; min-height: 100vh; font-family: "Baloo 2", system-ui, sans-serif; color: #1d2433; background: #f4f1ff; padding: 32px 20px; box-sizing: border-box; }
+    main { max-width: 900px; margin: 0 auto; }
+    h1 { font-size: clamp(32px, 6vw, 52px); line-height: 1.05; margin: 0 0 6px; }
+    p.sotto { font-size: 19px; margin: 0 0 26px; color: #4a5266; }
+    .grande { display: flex; gap: 20px; align-items: center; background: #fff; border-radius: 26px; padding: 22px 26px; text-decoration: none; color: inherit; box-shadow: 0 10px 30px rgba(60,30,140,.12); border: 4px solid #8b5cf6; }
+    .grande .ico { font-size: 70px; }
+    .grande h2 { margin: 0; font-size: 30px; }
+    .grande span { font-size: 17px; color: #4a5266; }
+    h3 { margin: 30px 0 12px; font-size: 22px; }
+    .griglia { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .card { background: #fff; border-radius: 20px; padding: 16px 18px; text-decoration: none; color: inherit; box-shadow: 0 6px 18px rgba(0,0,0,.08); border-top: 8px solid var(--c); }
+    .card b { font-size: 22px; display: block; }
+    .card span { font-size: 15px; color: #4a5266; }
+    .piccolo { margin-top: 28px; font-size: 15px; color: #6a7186; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🤖 Gioca coi nostri robot virtuali</h1>
+  <p class="sotto">EMO, Loona e AIBI (quelli che abbiamo anche in classe), con Binot, Galaxine, Fred e Tintan. Sul PC, nel visore o in realtà mista.</p>
+  <a class="grande" href="torre.html">
+    <div class="ico">🗼</div>
+    <div><h2>La torre dei robot</h2>
+      <span>Il glitch di Tintan ha mandato in tilt i robot. Sali piano per piano: ogni robot è il boss della sua stanza, e per farlo tornare normale devi capire come funziona davvero.</span></div>
+  </a>
+  <h3>Simulatori: prova i sensori dei robot veri</h3>
+  <div class="griglia">
+    <a class="card" href="simulatore.html?robot=emo" style="--c:#8b5cf6"><b>EMO</b><span>Carezze sulla testa, musica, saluto con la telecamera, sensori di bordo.</span></a>
+    <a class="card" href="simulatore.html?robot=loona" style="--c:#ff9a3d"><b>Loona</b><span>La cucciola robot: palla, carezze e comandi di movimento.</span></a>
+    <a class="card" href="simulatore.html?robot=aibi" style="--c:#2fbf71"><b>AIBI</b><span>Riconosce facce ed emozioni e risponde alle carezze.</span></a>
+  </div>
+  <p class="piccolo"><a href="../index.html">← Tutte le attività</a></p>
+</main>
+</body>
+</html>

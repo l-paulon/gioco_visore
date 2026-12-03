@@ -3,6 +3,7 @@
 // Laboratorio, i nuovi personaggi dei tirocinanti e il personaggio disegnato dal bambino.
 // Si tocca un personaggio (clic sul PC, grilletto o pizzico nel visore) e lui risponde.
 // Per aggiungere personaggi si modifica solo js/personaggi.js.
+try { window.speechSynthesis.speak = () => {}; } catch { /* la voce sintetica non piace: restano i fumetti */ }
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { updateTweens } from '../../robot-vr/js/util/tween.js';
@@ -101,14 +102,14 @@ PERSONAGGI.forEach((voce, i) => {
 
 // ---------- i tre pulsanti della storia (davanti a chi gioca, all'altezza delle mani) ----------
 const AZIONI = {
-  storia: () => { location.href = 'avventura.html'; }, // la storia ora è un mondo da esplorare
+  storia: () => { location.href = '../robot-virtuali/torre.html'; }, // la storia ora è la torre dei robot
   prologo: () => inizioStoria(posti),
   missione: () => { location.href = 'missione.html'; },
   festa: () => festaFinale(posti),
 };
 preparaStoria({ scena, emi, sole, prato, piazza });
 const pulsanti = [];
-[['storia', '🏝️ Avventura', '#8b5cf6'], ['missione', '🚀 Missione', '#ff7a3d'], ['festa', '🎉 Festa finale', '#2fbf71']].forEach(([id, testo, colore], i) => {
+[['storia', '🗼 La torre', '#8b5cf6'], ['missione', '🚀 Missione', '#ff7a3d'], ['festa', '🎉 Festa finale', '#2fbf71']].forEach(([id, testo, colore], i) => {
   const b = pannello(testo, { w: 700, h: 200, size: 84, colore });
   b.scale.setScalar(0.75);
   b.position.set((i - 1) * 0.58, 0.8, -0.7);
